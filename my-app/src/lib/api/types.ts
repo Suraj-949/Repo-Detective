@@ -1,0 +1,187 @@
+export type AnalysisStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export type TechCategory =
+  | "framework"
+  | "runtime"
+  | "database"
+  | "orm"
+  | "tooling"
+  | "testing"
+  | "styling"
+  | "cloud"
+  | "containerization"
+  | "ci"
+  | "library";
+
+export interface DetectedTechnology {
+  name: string;
+  category: TechCategory;
+  evidence: string[];
+}
+
+export interface LanguageStat {
+  language: string;
+  files: number;
+  bytes: number;
+  percentage: number;
+}
+
+export interface FrameworkInfo {
+  frameworks: string[];
+  packageManagers: string[];
+  manifestFiles: string[];
+  hasDockerfile: boolean;
+  hasCi: boolean;
+  hasTests: boolean;
+  treeTruncated: boolean;
+  detectorVersion: string;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface AnalysisSummary {
+  id: string;
+  status: AnalysisStatus;
+  analyzedAt: string | null;
+  createdAt: string;
+  totalFiles: number;
+  totalDirectories: number;
+}
+
+export interface RepositoryListItem {
+  id: string;
+  githubId: string | null;
+  name: string;
+  fullName: string;
+  description: string | null;
+  url: string;
+  defaultBranch: string | null;
+  visibility: string;
+  primaryLanguage: string | null;
+  stars: number;
+  forks: number;
+  totalFiles: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  analyses: AnalysisSummary[];
+}
+
+export interface AnalysisResult {
+  id: string;
+  status: AnalysisStatus;
+  summary: string | null;
+  techStack: DetectedTechnology[];
+  languages: LanguageStat[];
+  frameworkInfo: FrameworkInfo | null;
+  totalFiles: number;
+  totalDirectories: number;
+  analyzedAt: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+interface LatestAnalysisSummary {
+  id: string;
+  status: AnalysisStatus;
+  summary: string | null;
+  totalFiles: number;
+  totalDirectories: number;
+  analyzedAt: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface RepositoryOverview {
+  id: string;
+  name: string;
+  owner: string;
+  fullName: string;
+  description: string | null;
+  url: string;
+  defaultBranch: string | null;
+  visibility: string;
+  primaryLanguage: string | null;
+  stars: number;
+  forks: number;
+  fileCount: number;
+  status: string;
+  latestAnalysisStatus: string;
+  technologies: DetectedTechnology[];
+  languages: LanguageStat[];
+  frameworkInfo: FrameworkInfo | null;
+  latestAnalysis: LatestAnalysisSummary | null;
+  latestCompletedAnalysis: AnalysisResult | null;
+  analysisCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RepositoryTreeNode {
+  name: string;
+  path: string;
+  type: "FILE" | "DIRECTORY";
+  size?: number | null;
+  extension?: string | null;
+  language?: string | null;
+  isBinary?: boolean;
+  children?: RepositoryTreeNode[];
+}
+
+export interface RepositoryTreeResponse {
+  repository: {
+    id: string;
+    name: string;
+    fullName: string;
+  };
+  analysisId: string;
+  tree: RepositoryTreeNode;
+  stats: {
+    files: number;
+    directories: number;
+    nodeCount: number;
+    maxDepth: number | null;
+  };
+}
+
+export interface ImportRepositoryResult {
+  repository: {
+    id: string;
+    name: string;
+    fullName: string;
+    url: string;
+    status: string;
+  };
+  analysis: AnalysisResult;
+  reusedRepository: boolean;
+  tree: {
+    files: number;
+    directories: number;
+    excluded: number;
+    submodules: number;
+    truncated: boolean;
+  };
+}
+
+export interface HealthStatus {
+  status: string;
+  database: string;
+  uptimeSeconds: number;
+  timestamp: string;
+}
+
+export interface ApiErrorBody {
+  success: false;
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}

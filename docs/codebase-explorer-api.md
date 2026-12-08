@@ -334,12 +334,21 @@ NUL/control-byte ratios and invalid UTF-8 before caching.
 
 Deterministic (`detectorVersion: "deterministic-v1"`), no LLM. Detection uses:
 
-- GitHub primary language and repository metadata
 - File/directory names (config files, lockfiles, CI, Docker, IaC, etc.)
 - Parsed manifests: npm dependencies/devDependencies/package name/workspaces,
   Python requirements/pyproject, Go modules, Cargo crates, JVM manifests,
   Dockerfile `FROM` images
-- Language distribution by file size (falls back to file count)
+
+Languages are derived separately from the actual repository file extensions via
+`detectLanguage()` and aggregated by `buildLanguageStats()`. Each entry contains
+`language`, `files`, `bytes` and `percentage`. Only languages found in the
+repository are returned; there is no predefined language list.
+
+Tech stack entries contain `name`, `category` and `evidence` (the filenames or
+manifests that triggered detection). Tech stack categories cover frameworks,
+runtimes, databases, ORMs, libraries, tooling, testing, styling, cloud,
+containerization and CI. Language entries are intentionally kept out of the tech
+stack and appear only in `languages`.
 
 Results are stored as `techStack`, `languages` and `frameworkInfo` JSON on the
 analysis. The service boundary is isolated so an AI explanation layer can be

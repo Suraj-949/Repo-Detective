@@ -101,6 +101,11 @@ function paginationMeta(total: number, page: number, limit: number) {
   };
 }
 
+
+
+// Loads the content of manifest files from a GitHub repository. 
+// It attempts to fetch each manifest file specified in MANIFEST_FILES, and if successful, stores the content in a map. 
+// If a manifest file is unavailable or if the GitHub API rate limit is reached, it records the unavailable files and handles errors gracefully.
 async function loadManifestTexts(
   owner: string,
   repo: string,
@@ -148,6 +153,10 @@ async function loadManifestTexts(
   return { manifests, unavailable };
 }
 
+
+
+// Prepares the repository update data from GitHub metadata. 
+// It extracts relevant fields from the GitHubRepositoryMetadata object and returns an object suitable for updating or creating a repository record in the database.
 function repositoryUpdateData(metadata: GitHubRepositoryMetadata) {
   return {
     githubId: metadata.githubId,
@@ -163,6 +172,12 @@ function repositoryUpdateData(metadata: GitHubRepositoryMetadata) {
   };
 }
 
+
+
+// Performs the actual import of a GitHub repository, including fetching metadata, 
+// creating or updating the repository record, creating a new analysis record, fetching the repository tree, 
+// preparing tree nodes, loading manifest texts, detecting technologies, and updating the repository and analysis records accordingly. 
+// It handles errors gracefully and ensures that the repository and analysis statuses are updated appropriately in case of failures.
 async function performImport(
   owner: string,
   repo: string,
@@ -228,6 +243,10 @@ async function performImport(
     },
   });
 
+
+  // Fetch the repository tree from GitHub, 
+  // prepare the nodes for persistence, and detect technologies based on the files and manifests. 
+  // Update the repository and analysis records accordingly.
   try {
     const tree = await getGitHubRepositoryTree(owner, repo, metadata.defaultBranch);
     const prepared = prepareTreeNodes(tree.entries, env.MAX_TREE_NODES);
@@ -325,6 +344,12 @@ async function performImport(
     throw error;
   }
 }
+
+
+
+
+
+
 
 /**
  * Imports (or re-imports) a public GitHub repository and runs a fresh

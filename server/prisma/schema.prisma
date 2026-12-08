@@ -1,8 +1,9 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// Repo Detective — Codebase Explorer schema
+// Prisma 7 / PostgreSQL
+//
+// Scope: only the models required by Module 1 (Codebase Explorer).
+// Auth, graph, interview-prep, contribution-guide and RAG models are
+// intentionally omitted until their modules are implemented.
 
 generator client {
   provider = "prisma-client"
@@ -11,5 +12,107 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+/// Shared lifecycle enum for both a repository's overall state and each
+/// individual analysis run.
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+/// Mirrors GitHub's repository visibility. Only PUBLIC repositories are
+/// currently importable, but the enum keeps room for future visibility modes.
+enum RepositoryVisibility {
+  PUBLIC
+  PRIVATE
+  INTERNAL
+}
+
+/// A tree node can either be a real file or a directory entry.
+enum FileType {
+  FILE
+  DIRECTORY
+}
+
+/// An imported GitHub repository. One row per GitHub repository, regardless
+/// of how many times it is analysed.
+model Repository {
+  id              String               @id @default(uuid()) @db.Uuid
+  githubId        String?              @unique
+  name            String
+  fullName        String               @unique
+  description     String?
+  url             String
+  defaultBranch   String?
+  visibility      RepositoryVisibility @default(PUBLIC)
+  primaryLanguage String?
+  stars           Int                  @default(0)
+  forks           Int                  @default(0)
+  totalFiles      Int                  @default(0)
+  status          AnalysisStatus       @default(PENDING)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  analyses RepositoryAnalysis[]
+
+  @@index([status])
+  @@index([primaryLanguage])
+  @@index([updatedAt])
+  @@map("repositories")
+}
+
+/// One analysis run of a repository. Multiple runs are retained so the
+/// explorer can show analysis history and identify the latest completed run.
+model RepositoryAnalysis {
+  id              String         @id @default(uuid()) @db.Uuid
+  repositoryId    String         @db.Uuid
+  status          AnalysisStatus @default(PENDING)
+  summary         String?
+  techStack       Json?
+  languages       Json?
+  frameworkInfo   Json?
+  totalFiles      Int            @default(0)
+  totalDirectories Int           @default(0)
+  analyzedAt      DateTime?
+  errorMessage    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  repository Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  files      RepositoryFile[]
+
+  /// Supports "latest completed analysis for a repository" queries.
+  @@index([repositoryId, status, analyzedAt])
+  @@index([repositoryId, createdAt])
+  @@map("repository_analyses")
+}
+
+/// File/directory metadata captured during one analysis run. Content is only
+/// stored for small text files; binaries and oversized files keep metadata only.
+model RepositoryFile {
+  id         String   @id @default(uuid()) @db.Uuid
+  analysisId String   @db.Uuid
+  path       String
+  name       String
+  extension  String?
+  type       FileType
+  size       Int?
+  language   String?
+  content    String?  @db.Text
+  isBinary   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  analysis RepositoryAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  /// A path is unique inside a single analysis run; the same file may appear
+  /// in older runs without violating history.
+  @@unique([analysisId, path])
+  @@index([analysisId, type])
+  @@index([analysisId, extension])
+  @@index([path])
+  @@map("repository_files")
 }

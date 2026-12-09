@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ExternalLink,
   Info,
+  KeyRound,
   Loader2,
   LogOut,
   Server,
@@ -14,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GithubIcon } from "@/components/common/github-icon";
+import { AiSettingsDialog } from "@/components/dashboard/ai-settings-dialog";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { useHealth } from "@/lib/hooks/use-repositories";
 
@@ -39,6 +41,7 @@ const menuItemClass =
 
 export function UserProfileMenu() {
   const [open, setOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -204,6 +207,18 @@ export function UserProfileMenu() {
               Manage repository access
               <ExternalLink className="ml-auto size-3 text-muted" aria-hidden="true" />
             </a>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setAiOpen(true);
+              }}
+              className={menuItemClass}
+            >
+              <KeyRound className="size-3.5" aria-hidden="true" />
+              AI settings
+            </button>
           </div>
 
           <div className="border-t border-white/[0.06] p-2">
@@ -263,6 +278,10 @@ export function UserProfileMenu() {
             </p>
           </div>
         </div>
+      ) : null}
+
+      {aiOpen ? (
+        <AiSettingsDialog open onClose={() => setAiOpen(false)} />
       ) : null}
     </div>
   );

@@ -239,3 +239,46 @@ export interface ApiErrorBody {
     details?: unknown;
   };
 }
+
+export interface AiSettings {
+  provider: "openrouter";
+  serverKeyConfigured: boolean;
+  userKeyConfigured: boolean;
+  keyHint: string | null;
+  activeKeySource: "user" | "server" | null;
+  defaultModel: string;
+}
+
+export interface SaveAiKeyResult {
+  settings: AiSettings;
+  validated: boolean;
+  warning: string | null;
+}
+
+export interface AiChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AiChatRequest {
+  messages: AiChatMessage[];
+  repositoryId?: string;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+}
+
+export interface AiChatUsage {
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+}
+
+export interface AiChatResult {
+  id: string;
+  model: string;
+  content: string;
+  provider: "openrouter";
+  usedUserKey: boolean;
+  usage: AiChatUsage | null;
+}

@@ -1,5 +1,5 @@
 import type { LanguageStat } from "@/lib/api/types";
-import { formatBytes, formatPercentage } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 
 interface LanguageBreakdownProps {
   languages: LanguageStat[];
@@ -15,37 +15,21 @@ export function LanguageBreakdown({ languages }: LanguageBreakdownProps) {
   }
 
   return (
-    <ul className="space-y-3.5">
-      {languages.map((language) => {
-        const width = Math.min(Math.max(language.percentage, 0), 100);
-
-        return (
-          <li key={language.language}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate font-mono text-[13px] text-foreground">
-                {language.language}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] text-muted">
-                {formatPercentage(language.percentage)}
-              </span>
-            </div>
-            <div
-              className="mt-1.5 h-1.5 w-full overflow-hidden bg-border/60"
-              role="img"
-              aria-label={`${language.language}: ${formatPercentage(language.percentage)} of repository bytes`}
-            >
-              <div
-                className="h-full bg-accent"
-                style={{ width: `${width}%` }}
-              />
-            </div>
-            <p className="mt-1 font-mono text-[10px] text-muted">
-              {language.files} {language.files === 1 ? "file" : "files"} ·{" "}
-              {formatBytes(language.bytes)}
-            </p>
-          </li>
-        );
-      })}
+    <ul className="space-y-2.5">
+      {languages.map((language) => (
+        <li
+          key={language.language}
+          className="flex items-baseline justify-between gap-3 border-b border-border/50 pb-2.5 last:border-0 last:pb-0"
+        >
+          <span className="truncate font-mono text-[13px] text-foreground">
+            {language.language}
+          </span>
+          <span className="shrink-0 font-mono text-[10px] text-muted">
+            {language.files} {language.files === 1 ? "file" : "files"} ·{" "}
+            {formatBytes(language.bytes)}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

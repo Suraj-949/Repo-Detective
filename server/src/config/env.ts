@@ -101,6 +101,17 @@ const envSchema = z.object({
     .max(5 * 1024 * 1024)
     .default(256 * 1024),
   MAX_MANIFEST_BYTES: z.coerce.number().int().positive().max(1024 * 1024).default(128 * 1024),
+  // OpenRouter-backed AI. The server key is optional: users may store their own
+  // encrypted OpenRouter key instead.
+  OPENROUTER_BASE_URL: z.url().default("https://openrouter.ai/api/v1"),
+  OPENROUTER_API_KEY: optionalNonEmptyString,
+  OPENROUTER_MODEL: optionalNonEmptyString,
+  OPENROUTER_SITE_URL: z.url().default("http://localhost:3000"),
+  OPENROUTER_APP_NAME: z.string().trim().min(1).max(100).default("Repo Detective"),
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(60_000),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(32_000).default(2_048),
+  AI_MAX_CONTEXT_CHARS: z.coerce.number().int().positive().max(200_000).default(24_000),
+  AI_MAX_REQUEST_CHARS: z.coerce.number().int().positive().max(200_000).default(60_000),
 }).superRefine((configuration, context) => {
   const appConfigured = Boolean(
     configuration.GITHUB_APP_CLIENT_ID ||

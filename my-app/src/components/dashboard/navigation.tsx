@@ -33,10 +33,10 @@ export function Navigation({ className = "" }: { className?: string }) {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none ${
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none ${
                   active
-                    ? "border-white/15 bg-white/[0.08] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
-                    : "border-transparent text-muted hover:border-border/80 hover:bg-surface/80 hover:text-foreground"
+                    ? "bg-accent/25 text-foreground"
+                    : "text-muted hover:text-foreground"
                 }`}
               >
                 <Icon className="size-4" aria-hidden="true" />

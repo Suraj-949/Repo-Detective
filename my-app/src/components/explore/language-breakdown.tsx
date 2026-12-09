@@ -8,7 +8,7 @@ interface LanguageBreakdownProps {
 export function LanguageBreakdown({ languages }: LanguageBreakdownProps) {
   if (languages.length === 0) {
     return (
-      <p className="text-sm text-muted">
+      <p className="font-mono text-[12px] leading-6 text-muted">
         No language statistics were detected for this repository.
       </p>
     );
@@ -22,10 +22,10 @@ export function LanguageBreakdown({ languages }: LanguageBreakdownProps) {
         return (
           <li key={language.language}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate text-sm text-foreground">
+              <span className="truncate font-mono text-[13px] text-foreground">
                 {language.language}
               </span>
-              <span className="shrink-0 text-xs text-muted">
+              <span className="shrink-0 font-mono text-[11px] text-muted">
                 {formatPercentage(language.percentage)}
               </span>
             </div>
@@ -35,11 +35,11 @@ export function LanguageBreakdown({ languages }: LanguageBreakdownProps) {
               aria-label={`${language.language}: ${formatPercentage(language.percentage)} of repository bytes`}
             >
               <div
-                className="h-full bg-white/80"
+                className="h-full bg-accent"
                 style={{ width: `${width}%` }}
               />
             </div>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 font-mono text-[10px] text-muted">
               {language.files} {language.files === 1 ? "file" : "files"} ·{" "}
               {formatBytes(language.bytes)}
             </p>

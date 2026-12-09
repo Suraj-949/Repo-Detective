@@ -74,6 +74,44 @@ export interface RepositoryListItem {
   analyses: AnalysisSummary[];
 }
 
+export interface GithubAccessibleRepository {
+  githubId: string;
+  name: string;
+  fullName: string;
+  description: string | null;
+  url: string;
+  defaultBranch: string | null;
+  visibility: "PUBLIC" | "PRIVATE" | "INTERNAL";
+  primaryLanguage: string | null;
+  stars: number;
+  forks: number;
+  updatedAt: string;
+  ownerLogin: string;
+  ownerId: string;
+  repositoryId: string | null;
+  status: string | null;
+  analyses: AnalysisSummary[];
+}
+
+export interface GithubRepositoryPageMeta {
+  page: number;
+  limit: number;
+  hasNextPage: boolean;
+}
+
+export interface GithubAppConnectionStatus {
+  connected: boolean;
+  installed: boolean;
+  installations: Array<{
+    installationId: string;
+    accountId: string;
+    accountLogin: string;
+    accountType: string;
+    suspended: boolean;
+    permissions: Record<string, string> | null;
+  }>;
+}
+
 export interface AnalysisResult {
   id: string;
   status: AnalysisStatus;
@@ -175,6 +213,22 @@ export interface HealthStatus {
   database: string;
   uptimeSeconds: number;
   timestamp: string;
+}
+
+export interface AuthUser {
+  id: string;
+  githubId: string;
+  login: string;
+  name: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+}
+
+export interface AuthSessionResponse {
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+  user: AuthUser;
 }
 
 export interface ApiErrorBody {

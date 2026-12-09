@@ -10,9 +10,11 @@ import {
   listRepositoryFilesHandler,
 } from "../controllers/repository.controller.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { requireAuth } from "../middleware/auth.middleware.js";
 
 const router = Router();
 
+router.use(requireAuth);
 router.post("/import", asyncHandler(importRepositoryHandler));
 router.get("/", asyncHandler(listRepositoriesHandler));
 

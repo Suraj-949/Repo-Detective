@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #050505;
-  --background-sidebar: #090909;
-  --surface: #111111;
-  --border: #282828;
-  --foreground: #f5f5f5;
-  --muted: #a0a0a0;
-  --accent: #2da44e;
-  --accent-foreground: #ffffff;
+  --background: #191a1c;
+  --background-sidebar: #141517;
+  --surface: #242528;
+  --border: #34363a;
+  --foreground: #f6f6f7;
+  --muted: #b4b4b8;
+  --accent: #1d6b45;
+  --accent-foreground: #f6f8f6;
+  --accent-soft: #d0d0d4;
 }
 
 @theme inline {
@@ -20,6 +21,7 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -29,21 +31,19 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(ellipse at 82% -18%, rgba(255, 255, 255, 0.035), transparent 38rem),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 ::selection {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
   color: var(--foreground);
 }
 
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: #2f2f35 transparent;
+  scrollbar-color: #3b3d41 transparent;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -52,7 +52,7 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #2f2f35;
+  background: #3b3d41;
   border-radius: 9999px;
 }
 

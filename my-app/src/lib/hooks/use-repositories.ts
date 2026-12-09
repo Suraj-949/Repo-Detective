@@ -12,41 +12,56 @@ import {
   getRepositoryOverview,
   getRepositoryTree,
   importRepository,
-  listRepositories,
 } from "@/lib/api/repositories";
-import type { RepositoryListItem } from "@/lib/api/types";
+import { getGithubAppConnectionStatus, listGithubRepositories } from "@/lib/api/github";
+import type { GithubAccessibleRepository } from "@/lib/api/types";
 
 export const REPOSITORY_PAGE_SIZE = 10;
 
 export const repositoryKeys = {
   all: ["repositories"] as const,
-  list: (limit: number) => ["repositories", "list", limit] as const,
   detail: (repositoryId: string) => ["repository", repositoryId] as const,
   tree: (repositoryId: string) => ["repository", repositoryId, "tree"] as const,
   health: ["health"] as const,
 };
 
-export function useRepositories() {
+export const githubAppKeys = {
+  all: ["github-app"] as const,
+  status: ["github-app", "status"] as const,
+  repositories: ["github-app", "repositories", REPOSITORY_PAGE_SIZE] as const,
+};
+
+export function useGithubAppStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: githubAppKeys.status,
+    queryFn: getGithubAppConnectionStatus,
+    enabled,
+    retry: false,
+    staleTime: 10_000,
+  });
+}
+
+export function useGithubRepositories(enabled: boolean) {
   const query = useInfiniteQuery({
-    queryKey: repositoryKeys.list(REPOSITORY_PAGE_SIZE),
-    queryFn: ({ pageParam }) =>
-      listRepositories({ page: pageParam, limit: REPOSITORY_PAGE_SIZE }),
+    queryKey: githubAppKeys.repositories,
+    queryFn: ({ pageParam }) => listGithubRepositories(pageParam),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
-    staleTime: 30_000,
+    enabled,
+    staleTime: 10_000,
   });
 
-  const repositories = useMemo<RepositoryListItem[]>(() => {
+  const repositories = useMemo<GithubAccessibleRepository[]>(() => {
     const seen = new Set<string>();
-    const items: RepositoryListItem[] = [];
+    const items: GithubAccessibleRepository[] = [];
 
     for (const page of query.data?.pages ?? []) {
       for (const repository of page.repositories) {
-        if (seen.has(repository.id)) {
+        if (seen.has(repository.githubId)) {
           continue;
         }
-        seen.add(repository.id);
+        seen.add(repository.githubId);
         items.push(repository);
       }
     }
@@ -54,17 +69,7 @@ export function useRepositories() {
     return items;
   }, [query.data]);
 
-  const total = query.data?.pages[0]?.meta.total ?? repositories.length;
-
-  return {
-    ...query,
-    repositories,
-    total,
-    hasNextPage: query.hasNextPage,
-    isFetchingNextPage: query.isFetchingNextPage,
-    isFetchNextPageError: query.isFetchNextPageError,
-    fetchNextPage: query.fetchNextPage,
-  };
+  return { ...query, repositories };
 }
 
 export function useRepositoryOverview(repositoryId: string | null) {
@@ -104,6 +109,9 @@ export function useImportRepository() {
     mutationFn: importRepository,
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: repositoryKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: githubAppKeys.repositories,
+      });
       queryClient.invalidateQueries({
         queryKey: repositoryKeys.detail(result.repository.id),
       });

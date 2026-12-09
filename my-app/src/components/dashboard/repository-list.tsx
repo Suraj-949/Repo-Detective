@@ -1,18 +1,18 @@
 "use client";
 
 import { FolderGit2 } from "lucide-react";
-import type { RepositoryListItem } from "@/lib/api/types";
+import type { GithubAccessibleRepository } from "@/lib/api/types";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { RepositoryItem } from "./repository-item";
 
 interface RepositoryListProps {
-  repositories: RepositoryListItem[];
+  repositories: GithubAccessibleRepository[];
   isLoading: boolean;
   isError: boolean;
   errorMessage: string;
   selectedRepositoryId: string | null;
-  onSelect: (repositoryId: string) => void;
+  onSelect: (repository: GithubAccessibleRepository) => void;
   onRetry: () => void;
 }
 
@@ -62,8 +62,8 @@ export function RepositoryList({
       <div className="p-2">
         <EmptyState
           icon={FolderGit2}
-          title="No repositories yet"
-          description="Paste a public GitHub URL in Explore to import and analyze your first repository."
+          title="No repositories found"
+          description="No repositories are currently accessible to this GitHub account."
           compact
         />
       </div>
@@ -74,9 +74,9 @@ export function RepositoryList({
     <ul className="space-y-0.5 px-2">
       {repositories.map((repository) => (
         <RepositoryItem
-          key={repository.id}
+          key={repository.githubId}
           repository={repository}
-          selected={selectedRepositoryId === repository.id}
+          selected={selectedRepositoryId === repository.repositoryId}
           onSelect={onSelect}
         />
       ))}

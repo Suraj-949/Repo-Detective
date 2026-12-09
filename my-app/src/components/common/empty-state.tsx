@@ -29,7 +29,9 @@ export function EmptyState({
       </span>
       <div className="space-y-1">
         <h3 className="text-sm font-medium text-foreground">{title}</h3>
-        <p className="max-w-md text-sm leading-6 text-muted">{description}</p>
+        <p className="max-w-md font-mono text-[12px] leading-6 tracking-[0.01em] text-muted">
+          {description}
+        </p>
       </div>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>

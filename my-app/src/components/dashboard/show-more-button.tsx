@@ -30,7 +30,7 @@ export function ShowMoreButton({
             className="mt-0.5 size-3 shrink-0"
             aria-hidden="true"
           />
-          <span>{errorMessage}</span>
+          <span className="text-[11px] text-red-300">{errorMessage}</span>
         </div>
       ) : null}
 

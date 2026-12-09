@@ -7,6 +7,11 @@ import { env } from "./config/env.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 import { notFoundMiddleware } from "./middleware/not-found.middleware.js";
 import authRoutes from "./routes/auth.routes.js";
+import {
+  githubAppAuthRouter,
+  githubAppWebhookRouter,
+} from "./routes/github-app.routes.js";
+import githubRoutes from "./routes/github.routes.js";
 import repositoryRoutes from "./routes/repository.routes.js";
 import { asyncHandler } from "./utils/async-handler.js";
 import { HttpError } from "./utils/http-error.js";
@@ -39,7 +44,7 @@ app.use(
         new HttpError(403, "CORS_ORIGIN_DENIED", "This origin is not allowed to access the API."),
       );
     },
-    methods: ["GET", "POST", "OPTIONS"],
+    methods: ["GET", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type", "Accept"],
     credentials: true,
     maxAge: 86_400,
@@ -61,6 +66,11 @@ const apiRateLimiter = rateLimit({
 });
 
 app.use("/api", apiRateLimiter);
+app.use(
+  "/api/webhooks/github-app",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  githubAppWebhookRouter,
+);
 app.use(express.json({ limit: "100kb" }));
 app.use(
   "/api/auth",
@@ -99,6 +109,8 @@ app.get(
 );
 
 app.use("/api/auth", authRoutes);
+app.use("/api/auth/github-app", githubAppAuthRouter);
+app.use("/api/github", githubRoutes);
 app.use("/api/repositories", repositoryRoutes);
 
 app.use(notFoundMiddleware);

@@ -22,7 +22,7 @@ interface TechStackProps {
 export function TechStack({ technologies }: TechStackProps) {
   if (technologies.length === 0) {
     return (
-      <p className="text-sm text-muted">
+      <p className="font-mono text-[12px] leading-6 text-muted">
         No technologies were detected for this repository.
       </p>
     );
@@ -50,7 +50,7 @@ export function TechStack({ technologies }: TechStackProps) {
 
         return (
           <div key={category}>
-            <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+            <h4 className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
               {formatCategory(category)}
             </h4>
             <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -62,7 +62,7 @@ export function TechStack({ technologies }: TechStackProps) {
                         ? `Evidence: ${technology.evidence.join(", ")}`
                         : undefined
                     }
-                    className="inline-flex items-center border border-border bg-background px-2 py-1 text-xs text-foreground"
+                    className="inline-flex items-center border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-accent/40 hover:text-accent-soft"
                   >
                     {technology.name}
                   </span>

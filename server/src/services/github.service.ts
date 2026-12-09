@@ -73,17 +73,14 @@ function buildApiUrl(path: string): string {
 }
 
 
-// Builds the request headers for GitHub API requests, including the optional authorization token if provided in the environment.
-function buildHeaders(accept: string): Record<string, string> {
+// Builds request headers using the explicit per-user GitHub App access token.
+function buildHeaders(accept: string, accessToken: string): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: accept,
     "X-GitHub-Api-Version": GITHUB_API_VERSION,
     "User-Agent": USER_AGENT,
+    Authorization: `Bearer ${accessToken}`,
   };
-
-  if (env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
-  }
 
   return headers;
 }
@@ -109,7 +106,7 @@ function describeRateLimit(response: Response): string {
     }
   }
 
-  return "GitHub API rate limit exceeded. Configure GITHUB_TOKEN to raise the limit.";
+  return "GitHub API rate limit exceeded. Please retry after the rate limit resets.";
 }
 
 
@@ -127,14 +124,14 @@ function toGitHubHttpError(response: Response, notFoundCode: string, notFoundMes
     case 401:
       return new HttpError(
         502,
-        "GITHUB_AUTH_FAILED",
-        "GitHub authentication failed. The server's GITHUB_TOKEN may be invalid.",
+        "GITHUB_APP_AUTH_REVOKED",
+        "GitHub App authorization is no longer valid. Reconnect the GitHub App.",
       );
     case 403:
       return new HttpError(
         403,
         "GITHUB_ACCESS_DENIED",
-        "GitHub denied access to this repository. Only public repositories are supported.",
+        "The connected GitHub App cannot access this repository.",
       );
     case 404:
       return new HttpError(404, notFoundCode, notFoundMessage);
@@ -175,6 +172,7 @@ function toGitHubHttpError(response: Response, notFoundCode: string, notFoundMes
 async function githubFetch(
   path: string,
   accept: string,
+  accessToken: string,
   notFoundCode: string,
   notFoundMessage: string,
 ): Promise<Response> {
@@ -185,7 +183,7 @@ async function githubFetch(
   try {
     response = await fetch(buildApiUrl(path), {
       method: "GET",
-      headers: buildHeaders(accept),
+      headers: buildHeaders(accept, accessToken),
       signal: controller.signal,
       redirect: "follow",
     });
@@ -233,18 +231,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 /**
- * Fetches public repository metadata. Private/internal repositories are
- * rejected explicitly: they are not supported in this module.
+ * Fetches repository metadata using the current user's GitHub App token.
  */
 export async function getRepositoryMetadata(
   owner: string,
   repo: string,
+  accessToken: string,
 ): Promise<GitHubRepositoryMetadata> {
   const response = await githubFetch(
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     GITHUB_ACCEPT_JSON,
+    accessToken,
     "GITHUB_REPOSITORY_NOT_FOUND",
-    "Repository not found. It may not exist, may have been renamed, or may be private (private repositories are not supported yet).",
+    "Repository not found or is no longer accessible to the connected GitHub App.",
   );
 
   const data = await readJson<GitHubRepositoryApiResponse>(response);
@@ -278,14 +277,6 @@ export async function getRepositoryMetadata(
         : visibilityRaw === "private" || isPrivate
           ? "PRIVATE"
           : "PUBLIC";
-
-  if (isPrivate || visibility !== "PUBLIC") {
-    throw new HttpError(
-      422,
-      "PRIVATE_REPOSITORY_UNSUPPORTED",
-      "Private and internal repositories are not supported yet. Please import a public GitHub repository.",
-    );
-  }
 
   const defaultBranch =
     typeof data.default_branch === "string" && data.default_branch.length > 0
@@ -324,10 +315,12 @@ export async function getRepositoryTree(
   owner: string,
   repo: string,
   ref: string,
+  accessToken: string,
 ): Promise<GitHubTreeResult> {
   const response = await githubFetch(
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     GITHUB_ACCEPT_JSON,
+    accessToken,
     "GITHUB_TREE_NOT_FOUND",
     "The repository tree could not be found for its default branch.",
   );
@@ -391,6 +384,7 @@ export async function fetchFileContent(
   repo: string,
   filePath: string,
   ref: string,
+  accessToken: string,
   maxBytes: number,
 ): Promise<Buffer> {
   const encodedPath = filePath
@@ -401,6 +395,7 @@ export async function fetchFileContent(
   const response = await githubFetch(
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`,
     GITHUB_ACCEPT_RAW,
+    accessToken,
     "GITHUB_FILE_NOT_FOUND",
     "The file was not found in the repository at the analysed branch.",
   );
@@ -444,10 +439,11 @@ export async function tryGetTextFile(
   repo: string,
   filePath: string,
   ref: string,
+  accessToken: string,
   maxBytes: number = env.MAX_MANIFEST_BYTES,
 ): Promise<string | null> {
   try {
-    const buffer = await fetchFileContent(owner, repo, filePath, ref, maxBytes);
+    const buffer = await fetchFileContent(owner, repo, filePath, ref, accessToken, maxBytes);
     return buffer.toString("utf8");
   } catch (error) {
     if (

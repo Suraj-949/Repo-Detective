@@ -29,7 +29,7 @@ export function ExploreView() {
         <EmptyState
           icon={FolderGit2}
           title="No repository selected"
-          description="Select a repository from the sidebar, or add a public GitHub URL there to analyze one."
+          description="Select a repository from the sidebar, or add a GitHub repository you can access."
         />
       ) : overviewQuery.isPending ? (
         <LoadingState label="Loading repository overview…" />
@@ -53,11 +53,11 @@ export function ExploreView() {
               <div className="flex items-center justify-between gap-2">
                 <h3
                   id="languages-heading"
-                  className="text-xs font-semibold tracking-wide text-muted uppercase"
+                  className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase"
                 >
-                  Languages
+                  <span className="text-accent-soft/60">{"// "}</span>Languages
                 </h3>
-                <span className="text-[11px] text-muted">
+                <span className="font-mono text-[10px] text-muted">
                   {overviewQuery.data.languages.length} detected
                 </span>
               </div>

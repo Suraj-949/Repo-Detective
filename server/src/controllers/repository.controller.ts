@@ -18,12 +18,20 @@ import {
   repositoryIdParamsSchema,
   treeQuerySchema,
 } from "../validators/repository.validator.js";
+import { HttpError } from "../utils/http-error.js";
 
+function currentUserId(res: Response): string {
+  const userId = res.locals.auth?.userId;
+  if (!userId) {
+    throw new HttpError(401, "AUTHENTICATION_REQUIRED", "Sign in to continue.");
+  }
+  return userId;
+}
 
 // Handles the import of a repository based on the provided URL. It validates the input, invokes the import service, and returns the result including repository details, analysis, and tree structure.
 export async function importRepositoryHandler(req: Request, res: Response): Promise<void> {
   const input = importRepositorySchema.parse(req.body);
-  const result = await importRepository(input.url);
+  const result = await importRepository(currentUserId(res), input.url);
 
   res.status(201).json({
     success: true,
@@ -40,7 +48,7 @@ export async function importRepositoryHandler(req: Request, res: Response): Prom
 // Handles the listing of repositories based on query parameters. It validates the input, invokes the listing service, and returns the result including repository details and metadata.
 export async function listRepositoriesHandler(req: Request, res: Response): Promise<void> {
   const query = listRepositoriesQuerySchema.parse(req.query);
-  const result = await listRepositories(query);
+  const result = await listRepositories(currentUserId(res), query);
 
   res.status(200).json({
     success: true,
@@ -54,7 +62,7 @@ export async function listRepositoriesHandler(req: Request, res: Response): Prom
 // Handles the retrieval of repository overview information based on the repository ID. It validates the input, invokes the overview service, and returns the result including repository details and metadata.
 export async function getRepositoryOverviewHandler(req: Request, res: Response): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
-  const overview = await getRepositoryOverview(id);
+  const overview = await getRepositoryOverview(currentUserId(res), id);
 
   res.status(200).json({ success: true, data: overview });
 }
@@ -66,7 +74,7 @@ export async function getRepositoryOverviewHandler(req: Request, res: Response):
 export async function getRepositoryTreeHandler(req: Request, res: Response): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
   const query = treeQuerySchema.parse(req.query);
-  const result = await getRepositoryTree(id, query);
+  const result = await getRepositoryTree(currentUserId(res), id, query);
 
   res.status(200).json({ success: true, data: result });
 }
@@ -78,7 +86,7 @@ export async function getRepositoryTreeHandler(req: Request, res: Response): Pro
 export async function listRepositoryFilesHandler(req: Request, res: Response): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
   const query = listFilesQuerySchema.parse(req.query);
-  const result = await listRepositoryFiles(id, query);
+  const result = await listRepositoryFiles(currentUserId(res), id, query);
 
   res.status(200).json({
     success: true,
@@ -101,7 +109,7 @@ export async function getRepositoryFileContentHandler(
 ): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
   const query = fileContentQuerySchema.parse(req.query);
-  const result = await getRepositoryFileContent(id, query);
+  const result = await getRepositoryFileContent(currentUserId(res), id, query);
 
   res.status(200).json({ success: true, data: result });
 }
@@ -114,7 +122,7 @@ export async function getRepositoryFileContentHandler(
 export async function listRepositoryAnalysesHandler(req: Request, res: Response): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
   const query = analysisHistoryQuerySchema.parse(req.query);
-  const result = await listRepositoryAnalyses(id, query);
+  const result = await listRepositoryAnalyses(currentUserId(res), id, query);
 
   res.status(200).json({
     success: true,
@@ -134,7 +142,7 @@ export async function getLatestCompletedAnalysisHandler(
   res: Response,
 ): Promise<void> {
   const { id } = repositoryIdParamsSchema.parse(req.params);
-  const result = await getLatestCompletedAnalysis(id);
+  const result = await getLatestCompletedAnalysis(currentUserId(res), id);
 
   res.status(200).json({ success: true, data: result });
 }

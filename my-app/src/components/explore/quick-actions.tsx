@@ -18,7 +18,7 @@ interface QuickActionsProps {
 }
 
 const outlineButtonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-white/25 hover:bg-surface focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-accent/40 hover:bg-surface focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none";
 
 export function QuickActions({ overview }: QuickActionsProps) {
   const [message, setMessage] = useState<string | null>(null);
@@ -47,8 +47,8 @@ export function QuickActions({ overview }: QuickActionsProps) {
 
   return (
     <section className="rounded-xl border border-border/80 bg-surface/80 p-5 shadow-[0_12px_35px_rgba(0,0,0,0.12)]">
-      <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-        Quick Actions
+      <h3 className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
+        <span className="text-accent-soft/60">{"// "}</span>Quick Actions
       </h3>
 
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -88,7 +88,7 @@ export function QuickActions({ overview }: QuickActionsProps) {
 
       {pending ? (
         <p
-          className="mt-3 flex items-center gap-2 text-xs text-muted"
+          className="mt-3 flex items-center gap-2 font-mono text-[11px] text-muted"
           role="status"
           aria-live="polite"
         >
@@ -99,7 +99,7 @@ export function QuickActions({ overview }: QuickActionsProps) {
 
       {message ? (
         <p
-          className="mt-3 border border-border bg-background px-3 py-2 text-xs text-foreground"
+          className="mt-3 border border-border bg-background px-3 py-2 font-mono text-[11px] text-foreground"
           role="status"
           aria-live="polite"
         >
@@ -109,7 +109,7 @@ export function QuickActions({ overview }: QuickActionsProps) {
 
       {error ? (
         <p
-          className="mt-3 border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-300"
+          className="mt-3 border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[11px] text-red-300"
           role="alert"
         >
           {error.message}

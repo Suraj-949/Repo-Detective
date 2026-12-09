@@ -1,10 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 
-/**
- * Treat empty strings (common in .env files) as "not configured" for optional
- * variables, so an empty GITHUB_TOKEN does not break the server.
- */
+/** Treat empty strings in .env files as unconfigured optional variables. */
 const optionalNonEmptyString = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
   z.string().trim().min(1).optional(),
@@ -14,6 +11,59 @@ const optionalJwtSecret = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
   z.string().trim().min(32, "JWT_ACCESS_SECRET must be at least 32 characters").optional(),
 );
+
+const encryptionKeyRingSchema = z
+  .preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().optional(),
+  )
+  .transform((value, context): Record<string, string> | undefined => {
+    if (!value) {
+      return undefined;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      context.addIssue({
+        code: "custom",
+        message: "GITHUB_TOKEN_ENCRYPTION_KEYS must be a JSON object of key IDs to base64 keys.",
+      });
+      return undefined;
+    }
+
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      context.addIssue({
+        code: "custom",
+        message: "GITHUB_TOKEN_ENCRYPTION_KEYS must be a JSON object.",
+      });
+      return undefined;
+    }
+
+    const keys: Record<string, string> = {};
+    for (const [keyId, encodedKey] of Object.entries(parsed)) {
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) || typeof encodedKey !== "string") {
+        context.addIssue({
+          code: "custom",
+          message: "Encryption key IDs must be safe identifiers and key values must be strings.",
+        });
+        return undefined;
+      }
+
+      const decoded = Buffer.from(encodedKey, "base64");
+      if (decoded.length !== 32 || decoded.toString("base64") !== encodedKey) {
+        context.addIssue({
+          code: "custom",
+          message: `Encryption key ${keyId} must be a canonical base64-encoded 32-byte key.`,
+        });
+        return undefined;
+      }
+      keys[keyId] = encodedKey;
+    }
+
+    return keys;
+  });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -26,10 +76,17 @@ const envSchema = z.object({
       (value) => value.startsWith("postgresql://") || value.startsWith("postgres://"),
       "DATABASE_URL must be a PostgreSQL connection string",
     ),
-  GITHUB_TOKEN: optionalNonEmptyString,
   GITHUB_CLIENT_ID: optionalNonEmptyString,
   GITHUB_CLIENT_SECRET: optionalNonEmptyString,
   GITHUB_CALLBACK_URL: z.url().default("http://localhost:5000/api/auth/github/callback"),
+  GITHUB_APP_CLIENT_ID: optionalNonEmptyString,
+  GITHUB_APP_CLIENT_SECRET: optionalNonEmptyString,
+  GITHUB_APP_SLUG: optionalNonEmptyString,
+  GITHUB_APP_CALLBACK_URL: z.url().default("http://localhost:5000/api/auth/github-app/callback"),
+  GITHUB_APP_SETUP_URL: z.url().default("http://localhost:5000/api/auth/github-app/setup"),
+  GITHUB_APP_WEBHOOK_SECRET: optionalNonEmptyString,
+  GITHUB_TOKEN_ENCRYPTION_KEYS: encryptionKeyRingSchema,
+  GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID: optionalNonEmptyString,
   JWT_ACCESS_SECRET: optionalJwtSecret,
   AUTH_FRONTEND_URL: z.url().default("http://localhost:3000"),
   AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
@@ -44,6 +101,51 @@ const envSchema = z.object({
     .max(5 * 1024 * 1024)
     .default(256 * 1024),
   MAX_MANIFEST_BYTES: z.coerce.number().int().positive().max(1024 * 1024).default(128 * 1024),
+}).superRefine((configuration, context) => {
+  const appConfigured = Boolean(
+    configuration.GITHUB_APP_CLIENT_ID ||
+      configuration.GITHUB_APP_CLIENT_SECRET ||
+      configuration.GITHUB_APP_SLUG ||
+      configuration.GITHUB_APP_WEBHOOK_SECRET ||
+      configuration.GITHUB_TOKEN_ENCRYPTION_KEYS ||
+      configuration.GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID,
+  );
+
+  if (!appConfigured) {
+    return;
+  }
+
+  const requiredAppSettings = [
+    ["GITHUB_APP_CLIENT_ID", configuration.GITHUB_APP_CLIENT_ID],
+    ["GITHUB_APP_CLIENT_SECRET", configuration.GITHUB_APP_CLIENT_SECRET],
+    ["GITHUB_APP_SLUG", configuration.GITHUB_APP_SLUG],
+    ["GITHUB_APP_WEBHOOK_SECRET", configuration.GITHUB_APP_WEBHOOK_SECRET],
+    ["GITHUB_TOKEN_ENCRYPTION_KEYS", configuration.GITHUB_TOKEN_ENCRYPTION_KEYS],
+    ["GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID", configuration.GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID],
+  ] as const;
+
+  for (const [key, value] of requiredAppSettings) {
+    if (!value) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: `${key} is required when configuring the GitHub App.`,
+      });
+    }
+  }
+
+  const activeKeyId = configuration.GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID;
+  if (
+    activeKeyId &&
+    configuration.GITHUB_TOKEN_ENCRYPTION_KEYS &&
+    !configuration.GITHUB_TOKEN_ENCRYPTION_KEYS[activeKeyId]
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID"],
+      message: "The active encryption key ID must exist in GITHUB_TOKEN_ENCRYPTION_KEYS.",
+    });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);

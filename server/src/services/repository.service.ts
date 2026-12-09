@@ -3,6 +3,12 @@ import { prisma } from "../config/database.js";
 import { env } from "../config/env.js";
 import { assertSafeRepositoryPath, parseGitHubRepositoryUrl } from "../utils/github-url.js";
 import { HttpError, conflict, notFound } from "../utils/http-error.js";
+import {
+  disconnectGithubApp,
+  getFreshGithubAppToken,
+  listGithubAccessibleRepositories,
+  validateGithubRepositoryAccess,
+} from "./github-app.service.js";
 import { looksBinary, detectContentLanguage } from "../utils/repository-file.js";
 import { detectTechnologies, MANIFEST_FILES } from "./analysis.service.js";
 import {
@@ -89,6 +95,36 @@ function sanitizeAnalysisError(error: unknown): string {
   return "Analysis failed due to an unexpected internal error.";
 }
 
+function isGithubRepositoryAccessLoss(error: unknown): boolean {
+  return (
+    error instanceof HttpError &&
+    (error.code === "GITHUB_ACCESS_DENIED" ||
+      error.code === "GITHUB_APP_PERMISSION_DENIED" ||
+      error.code === "GITHUB_REPOSITORY_NOT_FOUND" ||
+      error.code === "GITHUB_REPOSITORY_ACCESS_REVOKED")
+  );
+}
+
+async function normalizeGithubAuthorizationError(
+  userId: string,
+  error: unknown,
+): Promise<never> {
+  if (
+    error instanceof HttpError &&
+    (error.code === "GITHUB_APP_AUTH_REVOKED" ||
+      error.code === "GITHUB_AUTH_FAILED" ||
+      error.code === "GITHUB_APP_REAUTH_REQUIRED")
+  ) {
+    await disconnectGithubApp(userId);
+    throw new HttpError(
+      401,
+      "GITHUB_APP_REAUTH_REQUIRED",
+      "GitHub App authorization was revoked. Reconnect the GitHub App.",
+    );
+  }
+  throw error;
+}
+
 function paginationMeta(total: number, page: number, limit: number) {
   const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
   return {
@@ -111,6 +147,7 @@ async function loadManifestTexts(
   repo: string,
   ref: string,
   filePaths: ReadonlySet<string>,
+  accessToken: string,
 ): Promise<{ manifests: Map<string, string>; unavailable: string[] }> {
   const manifests = new Map<string, string>();
   const unavailable: string[] = [];
@@ -127,7 +164,7 @@ async function loadManifestTexts(
     }
 
     try {
-      const text = await tryGetTextFile(owner, repo, manifestPath, ref);
+      const text = await tryGetTextFile(owner, repo, manifestPath, ref, accessToken);
 
       if (text === null) {
         unavailable.push(manifestPath);
@@ -135,15 +172,21 @@ async function loadManifestTexts(
         manifests.set(manifestPath, text);
       }
     } catch (error) {
-      unavailable.push(manifestPath);
-
       // Detection is best-effort: a manifest failure must not fail the whole
       // import. A rate limit means the remaining manifest calls would fail too.
       if (error instanceof HttpError) {
         if (error.code === "GITHUB_RATE_LIMITED") {
           rateLimited = true;
+          unavailable.push(manifestPath);
+          continue;
         }
-        continue;
+        if (
+          error.code === "GITHUB_FILE_NOT_FOUND" ||
+          error.code === "FILE_CONTENT_TOO_LARGE"
+        ) {
+          unavailable.push(manifestPath);
+          continue;
+        }
       }
 
       throw error;
@@ -179,11 +222,13 @@ function repositoryUpdateData(metadata: GitHubRepositoryMetadata) {
 // preparing tree nodes, loading manifest texts, detecting technologies, and updating the repository and analysis records accordingly. 
 // It handles errors gracefully and ensures that the repository and analysis statuses are updated appropriately in case of failures.
 async function performImport(
+  userId: string,
+  accessToken: string,
   owner: string,
   repo: string,
   normalizedUrl: string,
 ): Promise<ImportRepositoryResult> {
-  const metadata = await getRepositoryMetadata(owner, repo);
+  const metadata = await getRepositoryMetadata(owner, repo, accessToken);
 
   const data = {
     ...repositoryUpdateData(metadata),
@@ -192,6 +237,7 @@ async function performImport(
 
   let repository = await prisma.repository.findFirst({
     where: {
+      ownerUserId: userId,
       OR: [
         { githubId: metadata.githubId },
         { fullName: { equals: metadata.fullName, mode: "insensitive" } },
@@ -209,7 +255,7 @@ async function performImport(
   } else {
     try {
       repository = await prisma.repository.create({
-        data: { ...data, status: "PROCESSING" },
+        data: { ...data, ownerUserId: userId, status: "PROCESSING" },
       });
     } catch (error) {
       if (!isUniqueConstraintError(error)) {
@@ -218,6 +264,7 @@ async function performImport(
 
       const existing = await prisma.repository.findFirst({
         where: {
+          ownerUserId: userId,
           OR: [
             { githubId: metadata.githubId },
             { fullName: { equals: metadata.fullName, mode: "insensitive" } },
@@ -248,7 +295,12 @@ async function performImport(
   // prepare the nodes for persistence, and detect technologies based on the files and manifests. 
   // Update the repository and analysis records accordingly.
   try {
-    const tree = await getGitHubRepositoryTree(owner, repo, metadata.defaultBranch);
+    const tree = await getGitHubRepositoryTree(
+      owner,
+      repo,
+      metadata.defaultBranch,
+      accessToken,
+    );
     const prepared = prepareTreeNodes(tree.entries, env.MAX_TREE_NODES);
     const treeTruncated = tree.truncated || prepared.truncated;
 
@@ -261,6 +313,7 @@ async function performImport(
       repo,
       metadata.defaultBranch,
       filePaths,
+      accessToken,
     );
 
     const rows = prepared.nodes.map((node: PersistableTreeNode) => ({
@@ -352,12 +405,16 @@ async function performImport(
 
 
 /**
- * Imports (or re-imports) a public GitHub repository and runs a fresh
+ * Imports (or re-imports) a GitHub repository available to the user and runs a fresh
  * deterministic analysis. Repository rows are reused; analyses are additive.
  */
-export async function importRepository(url: string): Promise<ImportRepositoryResult> {
+export async function importRepository(
+  userId: string,
+  url: string,
+): Promise<ImportRepositoryResult> {
   const ref = parseGitHubRepositoryUrl(url);
-  const lockKey = ref.fullName.toLowerCase();
+  const accessToken = await getFreshGithubAppToken(userId);
+  const lockKey = `${userId}:${ref.fullName.toLowerCase()}`;
 
   if (activeImports.has(lockKey)) {
     throw conflict(
@@ -366,26 +423,47 @@ export async function importRepository(url: string): Promise<ImportRepositoryRes
     );
   }
 
-  const promise = performImport(ref.owner, ref.repo, ref.normalizedUrl);
+  const promise = performImport(
+    userId,
+    accessToken,
+    ref.owner,
+    ref.repo,
+    ref.normalizedUrl,
+  );
   activeImports.set(lockKey, promise);
 
   try {
     return await promise;
+  } catch (error) {
+    if (isGithubRepositoryAccessLoss(error)) {
+      await prisma.repository.deleteMany({
+        where: {
+          ownerUserId: userId,
+          fullName: { equals: ref.fullName, mode: "insensitive" },
+        },
+      });
+      throw notFound(
+        "This repository is no longer accessible to the connected GitHub App.",
+        "REPOSITORY_ACCESS_REVOKED",
+      );
+    }
+    return normalizeGithubAuthorizationError(userId, error);
   } finally {
     activeImports.delete(lockKey);
   }
 }
 
-export async function listRepositories(query: ListRepositoriesQuery) {
+export async function listRepositories(userId: string, query: ListRepositoriesQuery) {
   const where: Prisma.RepositoryWhereInput = query.search
     ? {
+        ownerUserId: userId,
         OR: [
           { fullName: { contains: query.search, mode: "insensitive" } },
           { description: { contains: query.search, mode: "insensitive" } },
           { primaryLanguage: { contains: query.search, mode: "insensitive" } },
         ],
       }
-    : {};
+    : { ownerUserId: userId };
 
   const [total, repositories] = await Promise.all([
     prisma.repository.count({ where }),
@@ -426,27 +504,160 @@ export async function listRepositories(query: ListRepositoriesQuery) {
     }),
   ]);
 
+  const authorizedRepositories = [];
+  for (const repository of repositories) {
+    const [owner, name] = repository.fullName.split("/");
+    if (!owner || !name || !repository.githubId) {
+      await prisma.repository.deleteMany({
+        where: { id: repository.id, ownerUserId: userId },
+      });
+      continue;
+    }
+
+    try {
+      const liveGithubId = await validateGithubRepositoryAccess(userId, owner, name);
+      if (liveGithubId === repository.githubId) {
+        authorizedRepositories.push(repository);
+        continue;
+      }
+    } catch (error) {
+      if (
+        error instanceof HttpError &&
+        error.code !== "GITHUB_REPOSITORY_ACCESS_REVOKED" &&
+        error.code !== "GITHUB_APP_PERMISSION_DENIED"
+      ) {
+        return normalizeGithubAuthorizationError(userId, error);
+      }
+    }
+
+    await prisma.repository.deleteMany({
+      where: { id: repository.id, ownerUserId: userId },
+    });
+  }
+
   return {
-    repositories,
+    repositories: authorizedRepositories,
     meta: paginationMeta(total, query.page, query.limit),
+  };
+}
+
+export async function listUserAccessibleRepositories(
+  userId: string,
+  page: number,
+  limit: number,
+) {
+  const githubPage = await listGithubAccessibleRepositories(userId, page, limit);
+  const githubIds = githubPage.repositories.map((repository) => repository.githubId);
+  const localRepositories =
+    githubIds.length > 0
+      ? await prisma.repository.findMany({
+          where: { ownerUserId: userId, githubId: { in: githubIds } },
+          select: {
+            id: true,
+            githubId: true,
+            status: true,
+            analyses: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: {
+                id: true,
+                status: true,
+                analyzedAt: true,
+                createdAt: true,
+                totalFiles: true,
+                totalDirectories: true,
+              },
+            },
+          },
+        })
+      : [];
+  const localByGithubId = new Map(
+    localRepositories.map((repository) => [repository.githubId, repository]),
+  );
+
+  return {
+    repositories: githubPage.repositories.map((repository) => {
+      const local = localByGithubId.get(repository.githubId);
+      return {
+        ...repository,
+        repositoryId: local?.id ?? null,
+        status: local?.status ?? null,
+        analyses: local?.analyses ?? [],
+      };
+    }),
+    meta: {
+      page: githubPage.page,
+      limit: githubPage.limit,
+      hasNextPage: githubPage.hasNextPage,
+    },
   };
 }
 
 interface ExplorerRepository {
   id: string;
+  githubId: string | null;
   name: string;
   fullName: string;
   defaultBranch: string | null;
 }
 
-async function getExplorerRepository(repositoryId: string): Promise<ExplorerRepository> {
-  const repository = await prisma.repository.findUnique({
-    where: { id: repositoryId },
-    select: { id: true, name: true, fullName: true, defaultBranch: true },
+async function getExplorerRepository(
+  userId: string,
+  repositoryId: string,
+): Promise<ExplorerRepository> {
+  const repository = await prisma.repository.findFirst({
+    where: { id: repositoryId, ownerUserId: userId },
+    select: {
+      id: true,
+      githubId: true,
+      name: true,
+      fullName: true,
+      defaultBranch: true,
+    },
   });
 
   if (!repository) {
     throw notFound("Repository not found.", "REPOSITORY_NOT_FOUND");
+  }
+
+  const [owner, name] = repository.fullName.split("/");
+  if (!owner || !name) {
+    throw new HttpError(500, "REPOSITORY_METADATA_INVALID", "Repository metadata is inconsistent.");
+  }
+
+  try {
+    const liveGithubId = await validateGithubRepositoryAccess(userId, owner, name);
+    if (repository.githubId !== liveGithubId) {
+      await prisma.repository.deleteMany({
+        where: { id: repository.id, ownerUserId: userId },
+      });
+      throw notFound("Repository access has changed. Import it again.", "REPOSITORY_ACCESS_REVOKED");
+    }
+  } catch (error) {
+    if (
+      error instanceof HttpError &&
+      (error.code === "GITHUB_APP_AUTH_REVOKED" ||
+        error.code === "GITHUB_APP_REAUTH_REQUIRED")
+    ) {
+      return normalizeGithubAuthorizationError(userId, error);
+    }
+
+    if (
+      error instanceof HttpError &&
+      (error.code === "GITHUB_ACCESS_DENIED" ||
+        error.code === "GITHUB_REPOSITORY_NOT_FOUND" ||
+        error.code === "GITHUB_APP_PERMISSION_DENIED" ||
+        error.code === "GITHUB_REPOSITORY_ACCESS_REVOKED")
+    ) {
+      await prisma.repository.deleteMany({
+        where: { id: repository.id, ownerUserId: userId },
+      });
+      throw notFound(
+        "Repository access was removed from GitHub. Its cached analysis has been deleted.",
+        "REPOSITORY_ACCESS_REVOKED",
+      );
+    }
+    throw error;
   }
 
   return repository;
@@ -505,9 +716,10 @@ async function resolveReadableAnalysis(
   );
 }
 
-export async function getRepositoryOverview(repositoryId: string) {
-  const repository = await prisma.repository.findUnique({
-    where: { id: repositoryId },
+export async function getRepositoryOverview(userId: string, repositoryId: string) {
+  await getExplorerRepository(userId, repositoryId);
+  const repository = await prisma.repository.findFirst({
+    where: { id: repositoryId, ownerUserId: userId },
     include: {
       analyses: {
         orderBy: { createdAt: "desc" },
@@ -577,8 +789,12 @@ export async function getRepositoryOverview(repositoryId: string) {
   };
 }
 
-export async function getRepositoryTree(repositoryId: string, query: TreeQuery) {
-  const repository = await getExplorerRepository(repositoryId);
+export async function getRepositoryTree(
+  userId: string,
+  repositoryId: string,
+  query: TreeQuery,
+) {
+  const repository = await getExplorerRepository(userId, repositoryId);
   const analysis = await resolveReadableAnalysis(repositoryId, query.analysisId);
 
   const rows = await prisma.repositoryFile.findMany({
@@ -631,8 +847,12 @@ function normalizeDirectoryFilter(directory: string): string {
   return assertSafeRepositoryPath(withoutTrailingSlash);
 }
 
-export async function listRepositoryFiles(repositoryId: string, query: ListFilesQuery) {
-  const repository = await getExplorerRepository(repositoryId);
+export async function listRepositoryFiles(
+  userId: string,
+  repositoryId: string,
+  query: ListFilesQuery,
+) {
+  const repository = await getExplorerRepository(userId, repositoryId);
   const analysis = await resolveReadableAnalysis(repositoryId, query.analysisId);
 
   const where: Prisma.RepositoryFileWhereInput = { analysisId: analysis.id };
@@ -690,8 +910,12 @@ export async function listRepositoryFiles(repositoryId: string, query: ListFiles
   };
 }
 
-export async function getRepositoryFileContent(repositoryId: string, query: FileContentQuery) {
-  const repository = await getExplorerRepository(repositoryId);
+export async function getRepositoryFileContent(
+  userId: string,
+  repositoryId: string,
+  query: FileContentQuery,
+) {
+  const repository = await getExplorerRepository(userId, repositoryId);
   const analysis = await resolveReadableAnalysis(repositoryId, query.analysisId);
   const path = assertSafeRepositoryPath(query.path);
 
@@ -748,13 +972,28 @@ export async function getRepositoryFileContent(repositoryId: string, query: File
     throw new HttpError(500, "INTERNAL_ERROR", "Repository metadata is inconsistent.");
   }
 
-  const buffer = await fetchFileContent(
-    owner,
-    repo,
-    path,
-    repository.defaultBranch ?? "main",
-    env.MAX_FILE_CONTENT_BYTES,
-  );
+  let buffer: Buffer;
+  try {
+    buffer = await fetchFileContent(
+      owner,
+      repo,
+      path,
+      repository.defaultBranch ?? "main",
+      await getFreshGithubAppToken(userId),
+      env.MAX_FILE_CONTENT_BYTES,
+    );
+  } catch (error) {
+    if (isGithubRepositoryAccessLoss(error)) {
+      await prisma.repository.deleteMany({
+        where: { id: repository.id, ownerUserId: userId },
+      });
+      throw notFound(
+        "Repository access was removed from GitHub. Its cached analysis has been deleted.",
+        "REPOSITORY_ACCESS_REVOKED",
+      );
+    }
+    return normalizeGithubAuthorizationError(userId, error);
+  }
 
   if (looksBinary(buffer)) {
     await prisma.repositoryFile
@@ -786,10 +1025,11 @@ export async function getRepositoryFileContent(repositoryId: string, query: File
 }
 
 export async function listRepositoryAnalyses(
+  userId: string,
   repositoryId: string,
   query: AnalysisHistoryQuery,
 ) {
-  const repository = await getExplorerRepository(repositoryId);
+  const repository = await getExplorerRepository(userId, repositoryId);
 
   const where: Prisma.RepositoryAnalysisWhereInput = { repositoryId };
 
@@ -833,8 +1073,8 @@ export async function listRepositoryAnalyses(
   };
 }
 
-export async function getLatestCompletedAnalysis(repositoryId: string) {
-  const repository = await getExplorerRepository(repositoryId);
+export async function getLatestCompletedAnalysis(userId: string, repositoryId: string) {
+  const repository = await getExplorerRepository(userId, repositoryId);
 
   const analysis = await prisma.repositoryAnalysis.findFirst({
     where: { repositoryId, status: "COMPLETED" },

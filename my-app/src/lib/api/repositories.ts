@@ -2,45 +2,9 @@ import { apiRequest } from "./client";
 import type {
   HealthStatus,
   ImportRepositoryResult,
-  PaginationMeta,
-  RepositoryListItem,
   RepositoryOverview,
   RepositoryTreeResponse,
 } from "./types";
-
-export interface ListRepositoriesParams {
-  page?: number;
-  limit?: number;
-  search?: string;
-}
-
-export async function listRepositories(
-  params: ListRepositoriesParams = {},
-): Promise<{ repositories: RepositoryListItem[]; meta: PaginationMeta }> {
-  const response = await apiRequest<RepositoryListItem[]>({
-    method: "GET",
-    url: "/api/repositories",
-    params: {
-      page: params.page ?? 1,
-      limit: params.limit ?? 10,
-      ...(params.search ? { search: params.search } : {}),
-    },
-  });
-
-  return {
-    repositories: response.data,
-    meta:
-      response.meta ??
-      ({
-        page: params.page ?? 1,
-        limit: params.limit ?? 10,
-        total: response.data.length,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPreviousPage: false,
-      } satisfies PaginationMeta),
-  };
-}
 
 export async function importRepository(url: string): Promise<ImportRepositoryResult> {
   const response = await apiRequest<ImportRepositoryResult>({

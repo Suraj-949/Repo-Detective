@@ -20,7 +20,7 @@ export function LoadingState({
       aria-live="polite"
     >
       <Loader2 className="size-5 animate-spin text-muted" aria-hidden="true" />
-      <p className={compact ? "text-sm text-muted" : "text-sm text-muted"}>{label}</p>
+      <p className={compact ? "font-mono text-[12px] text-muted" : "font-mono text-[12px] text-muted"}>{label}</p>
     </div>
   );
 }

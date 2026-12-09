@@ -1,7 +1,7 @@
 # Repo Detective — Codebase Explorer API
 
-Backend foundation for Codebase Explorer and GitHub sign-in. Imports public
-GitHub repositories, stores file-tree metadata, produces deterministic
+Backend foundation for Codebase Explorer and GitHub sign-in. Imports
+repositories available to the signed-in user, stores file-tree metadata, produces deterministic
 repository analysis, and issues JWT access tokens with rotating refresh
 sessions. No LLM, graph visualizer, interview-prep, contribution-guide or RAG
 features are implemented.
@@ -68,10 +68,17 @@ Copy `server/.env.example` to `server/.env` and set real values.
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | — | PostgreSQL connection string |
 | `PORT` | no | `5000` | HTTP port |
-| `GITHUB_TOKEN` | no | — | Raises GitHub API limit from 60 to 5,000 req/hour |
 | `GITHUB_CLIENT_ID` | auth | — | GitHub OAuth App client ID |
 | `GITHUB_CLIENT_SECRET` | auth | — | GitHub OAuth App client secret |
 | `GITHUB_CALLBACK_URL` | no | `http://localhost:5000/api/auth/github/callback` | OAuth App callback URL |
+| `GITHUB_APP_CLIENT_ID` | repository access | — | GitHub App OAuth client ID |
+| `GITHUB_APP_CLIENT_SECRET` | repository access | — | GitHub App OAuth client secret |
+| `GITHUB_APP_SLUG` | repository access | — | GitHub App URL slug |
+| `GITHUB_APP_CALLBACK_URL` | no | `http://localhost:5000/api/auth/github-app/callback` | User authorization callback |
+| `GITHUB_APP_SETUP_URL` | no | `http://localhost:5000/api/auth/github-app/setup` | Installation setup callback |
+| `GITHUB_APP_WEBHOOK_SECRET` | repository access | — | Secret used to verify App webhooks |
+| `GITHUB_TOKEN_ENCRYPTION_KEYS` | repository access | — | JSON object of key IDs to base64-encoded AES-256 keys |
+| `GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID` | repository access | — | Key ID used for newly stored tokens |
 | `JWT_ACCESS_SECRET` | auth | — | At least 32 characters; signs access JWTs |
 | `AUTH_FRONTEND_URL` | no | `http://localhost:3000` | Redirect after successful sign-in |
 | `AUTH_COOKIE_SAME_SITE` | no | `lax` | Refresh-cookie SameSite policy (`lax`, `strict`, or `none`) |
@@ -88,12 +95,38 @@ Example:
 DATABASE_URL=postgresql://user:<password>@localhost:5432/repo_detective?schema=public
 ```
 
-For GitHub sign-in, create an OAuth App with the callback URL above and set
+For Repo Detective sign-in, create an OAuth App with the callback URL above and set
 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and a high-entropy
 `JWT_ACCESS_SECRET`. The raw refresh token is only stored in an HttpOnly cookie;
 the database stores its SHA-256 hash. In production, refresh cookies use
 `Secure`; set `AUTH_COOKIE_SAME_SITE=none` when the frontend and API are on
 different sites, and serve both over HTTPS.
+
+For repository browsing and analysis, separately create a GitHub App with
+**Metadata: read-only** and **Contents: read-only** repository permissions.
+Enable user authorization and expiring user access tokens, configure the App's
+callback and setup URLs to match `GITHUB_APP_CALLBACK_URL` and
+`GITHUB_APP_SETUP_URL`, and configure a webhook for installation,
+installation-repositories, and GitHub App authorization events. Set all
+`GITHUB_APP_*` and encryption variables in the server's secret manager. The
+encryption-key variable is JSON, for example:
+
+```json
+{"2026-01":"<base64-encoded-32-byte-key>"}
+```
+
+Generate the key using a cryptographically secure random-number generator and
+keep it outside source control. The backend encrypts each App access and refresh
+token with AES-256-GCM using a fresh nonce and user-bound associated data. It
+stores only the ciphertext envelope; tokens are never returned to the frontend.
+
+To rotate an encryption key, add a new key ID and value to
+`GITHUB_TOKEN_ENCRYPTION_KEYS`, set it as
+`GITHUB_TOKEN_ENCRYPTION_ACTIVE_KEY_ID`, and deploy while retaining all old
+keys. Existing records are re-encrypted with the active key when their user
+next accesses GitHub. Keep old keys available until all stored envelopes have
+been rewrapped or the associated users have disconnected; only then remove the
+old key. Back up the key ring securely before rotation.
 
 ### Local database setup
 
@@ -167,7 +200,15 @@ never returned.
 | POST | `/api/auth/refresh` | Rotate refresh cookie and return a short-lived access JWT |
 | POST | `/api/auth/logout` | Revoke refresh session and clear cookie |
 | GET | `/api/auth/me` | Return the current user; requires a Bearer access JWT |
-| POST | `/api/repositories/import` | Import a public GitHub repository |
+| POST | `/api/auth/github-app/connect` | Start per-user GitHub App authorization; requires JWT |
+| GET | `/api/auth/github-app/callback` | Complete the App user authorization |
+| POST | `/api/auth/github-app/install` | Start GitHub App installation; requires JWT |
+| GET | `/api/auth/github-app/setup` | Complete the App installation |
+| GET | `/api/auth/github-app/status` | Read current App authorization and installations; requires JWT |
+| DELETE | `/api/auth/github-app/connection` | Disconnect and delete that user's repository cache; requires JWT |
+| POST | `/api/webhooks/github-app` | Verify and process GitHub App webhooks |
+| GET | `/api/github/repositories` | List live accessible repositories, 10 per page; requires JWT |
+| POST | `/api/repositories/import` | Import and analyze an accessible GitHub repository; requires JWT |
 | GET | `/api/repositories` | List imported repositories (paginated) |
 | GET | `/api/repositories/:id` | Repository overview |
 | GET | `/api/repositories/:id/tree` | Nested folder/file tree |
@@ -175,6 +216,10 @@ never returned.
 | GET | `/api/repositories/:id/files/content` | Get file content by path |
 | GET | `/api/repositories/:id/analyses` | Analysis history (paginated) |
 | GET | `/api/repositories/:id/analyses/latest` | Latest completed analysis |
+
+All `/api/repositories` routes require a Repo Detective Bearer access token.
+Repository list, detail, tree, file, and analysis reads also verify current
+GitHub access before returning cached repository data.
 
 ### GET /api/health
 
@@ -209,9 +254,25 @@ cannot be reached.
    middleware. `POST /api/auth/logout` revokes the refresh session.
 
 The refresh and logout endpoints require an allowed `Origin`. CORS allows
-credentials only for the configured `CORS_ORIGIN` allowlist. Repository
-endpoints remain unauthenticated until frontend token handling and per-user
-repository authorization are integrated.
+credentials only for the configured `CORS_ORIGIN` allowlist. The frontend keeps
+   access JWTs in memory and refreshes them through the HttpOnly cookie.
+
+   ### Per-user GitHub App authorization
+
+   After signing in, the user connects the GitHub App using
+   `POST /api/auth/github-app/connect`, then installs it on the personal account
+   or organizations whose repositories they want to browse. The callback state is
+   one-use and bound to the Repo Detective user. The App authorization must resolve
+   to the same GitHub account used for Repo Detective sign-in.
+
+   `GET /api/github/repositories?page=1` returns the user's current accessible
+   repositories, ordered by most recently updated and paginated in batches of 10.
+   The response includes whether a repository has a Repo Detective analysis. The
+   list and all cached analysis reads require a fresh live GitHub access check;
+   cached ownership alone is never treated as proof of current authorization.
+   When GitHub access is revoked or an installation is removed, affected cached
+   repository data is deleted. Refresh-token expiration or revocation requires
+   the user to reconnect the App.
 
 ### POST /api/repositories/import
 
@@ -223,7 +284,10 @@ Request:
 
 - Accepts `https://github.com/owner/repo`, optional trailing slash and `.git`.
 - Rejects non-GitHub hosts, deep links, credentials and malformed owner/repo names.
-- Validates against the GitHub REST API before writing anything.
+- Requires Repo Detective sign-in and a connected, installed GitHub App.
+- Validates access against the GitHub REST API before writing anything. This
+  supports public and private repositories available to that user; no shared
+  server token fallback is used.
 - Reuses an existing repository row (deduplicated by GitHub id / full name) and
   creates a **new** `RepositoryAnalysis` each time.
 - Fetches the recursive Git tree and persists filtered metadata in batches.
@@ -252,9 +316,10 @@ Common failures:
 | Status | Code | Meaning |
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` / `INVALID_GITHUB_URL` | Malformed request or URL |
-| 404 | `GITHUB_REPOSITORY_NOT_FOUND` | Repository missing/renamed/private |
+| 401 | `GITHUB_APP_REAUTH_REQUIRED` | The GitHub App authorization expired or was revoked |
+| 404 | `REPOSITORY_ACCESS_REVOKED` | Repository missing or no longer accessible |
 | 409 | `IMPORT_IN_PROGRESS` | Same repository already being imported by this process |
-| 422 | `PRIVATE_REPOSITORY_UNSUPPORTED` | Authenticated request found a private/internal repo |
+| 409 | `GITHUB_APP_NOT_CONNECTED` | Connect and install the GitHub App before importing |
 | 422 | `REPOSITORY_EMPTY` | No commits on the default branch |
 | 429 | `GITHUB_RATE_LIMITED` | GitHub rate limit hit; message includes reset guidance |
 | 502/504 | `GITHUB_UNAVAILABLE` / `GITHUB_TIMEOUT` | Upstream/network failure |
@@ -344,9 +409,10 @@ optional revocation time. Sessions are cascade-deleted with their user.
 
 ### Repository (`repositories`)
 
-One row per GitHub repository. Unique `githubId` and `fullName`; indexes on
-`status`, `primaryLanguage` and `updatedAt`. `status` mirrors the newest
-analysis lifecycle.
+One row per user and GitHub repository. GitHub IDs and full names are unique
+within a user; rows with no owner are legacy cache entries and are not exposed
+to signed-in users. Indexes on `status`, `primaryLanguage` and `updatedAt`.
+`status` mirrors the newest analysis lifecycle.
 
 ### RepositoryAnalysis (`repository_analyses`)
 

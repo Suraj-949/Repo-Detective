@@ -35,11 +35,14 @@ function Stat({
 }) {
   return (
     <div className="bg-surface/80 p-4">
-      <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">
+      <p className="flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase">
         <Icon className="size-3.5" aria-hidden="true" />
         {label}
       </p>
-      <p className="mt-1.5 text-sm font-medium text-foreground" title={title}>
+      <p
+        className="mt-1.5 font-mono text-sm font-medium text-foreground"
+        title={title}
+      >
         {value}
       </p>
     </div>
@@ -67,7 +70,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
               <div className="flex items-center gap-2">
                 <h2
                   id="repository-overview-heading"
-                  className="truncate text-lg font-semibold tracking-tight text-foreground"
+                  className="truncate font-mono text-lg font-semibold tracking-tight text-foreground"
                 >
                   {overview.name}
                 </h2>
@@ -81,7 +84,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
                   <ExternalLink className="size-4" aria-hidden="true" />
                 </a>
               </div>
-              <p className="mt-0.5 truncate text-xs text-muted">
+              <p className="mt-0.5 truncate font-mono text-[11px] text-accent-soft/70">
                 {overview.fullName}
               </p>
             </div>
@@ -89,11 +92,11 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
           <StatusBadge status={overview.latestAnalysisStatus} />
         </div>
 
-        <p className="mt-3 text-sm leading-6 text-muted">
+        <p className="mt-3 font-mono text-[12px] leading-6 tracking-[0.01em] text-muted">
           {overview.description ?? "No description provided."}
         </p>
 
-        <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted">
+        <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-muted">
           <div className="flex items-center gap-1.5">
             <dt className="sr-only">Owner</dt>
             <dd>Owner: {overview.owner}</dd>
@@ -143,7 +146,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
       {inProgress ? (
         <div className="border-b border-border bg-background p-4">
           <p
-            className="flex items-start gap-2 text-xs leading-5 text-muted"
+            className="flex items-start gap-2 font-mono text-[11px] leading-5 text-muted"
             role="status"
             aria-live="polite"
           >
@@ -161,7 +164,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
 
       {failed ? (
         <div className="border-b border-border bg-red-500/5 p-4">
-          <p className="flex items-start gap-2 text-xs leading-5 text-red-300">
+          <p className="flex items-start gap-2 font-mono text-[11px] leading-5 text-red-300">
             <ShieldAlert
               className="mt-0.5 size-3.5 shrink-0"
               aria-hidden="true"
@@ -178,10 +181,10 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
 
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-            Tech Stack
+          <h3 className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
+            <span className="text-accent-soft/60">{"// "}</span>Tech Stack
           </h3>
-          <p className="text-[11px] text-muted">
+          <p className="font-mono text-[10px] text-muted">
             {overview.analysisCount}{" "}
             {overview.analysisCount === 1 ? "analysis" : "analyses"} · last{" "}
             {formatRelativeTime(overview.latestCompletedAnalysis?.analyzedAt)}

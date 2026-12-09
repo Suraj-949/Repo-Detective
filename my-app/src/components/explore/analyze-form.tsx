@@ -7,7 +7,7 @@ import { toApiError } from "@/lib/api/client";
 import { useImportRepository } from "@/lib/hooks/use-repositories";
 import { useRepositoryStore } from "@/lib/store/repository-store";
 
-export function AnalyzeForm() {
+export function AnalyzeForm({ onImported }: { onImported?: () => void }) {
   const [url, setUrl] = useState("");
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const importMutation = useImportRepository();
@@ -36,18 +36,19 @@ export function AnalyzeForm() {
             result.reusedRepository ? " (existing repository reused)" : ""
           }.`,
         );
+        onImported?.();
       },
     });
   }
 
   return (
-    <section className="rounded-xl border border-border/90 bg-gradient-to-br from-surface to-surface/70 p-3.5 shadow-[0_12px_35px_rgba(0,0,0,0.16)]">
+    <section className="rounded-xl border border-border/90 bg-surface/70 p-3.5 shadow-[0_12px_35px_rgba(0,0,0,0.16)]">
       <form onSubmit={handleSubmit} className="space-y-2.5">
         <label
           htmlFor="repository-url"
-          className="block text-[11px] font-semibold tracking-[0.13em] text-muted uppercase"
+          className="block font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase"
         >
-          Add a repository
+          <span className="text-accent-soft/60">{"// "}</span>Add a repository
         </label>
         <div className="flex flex-col gap-2">
           <div className="relative flex-1">
@@ -69,15 +70,15 @@ export function AnalyzeForm() {
                   importMutation.reset();
                 }
               }}
-              placeholder="https://github.com/owner/repository"
+              placeholder="https://github.com/owner/repo"
               disabled={pending}
-              className="w-full rounded-lg border border-border bg-background/80 py-2.5 pr-3 pl-9 text-xs text-foreground placeholder:text-muted/65 transition focus:border-white/50 focus:ring-1 focus:ring-white/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg border border-border bg-background/80 py-2.5 pr-3 pl-9 font-mono text-[11px] text-foreground placeholder:text-muted/65 transition focus:border-accent/60 focus:ring-1 focus:ring-accent/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
           <button
             type="submit"
             disabled={pending || url.trim().length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground shadow-[0_6px_18px_rgba(45,164,78,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
           >
             {pending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -90,13 +91,13 @@ export function AnalyzeForm() {
       </form>
 
       <div className="mt-2.5 space-y-2">
-        <p className="text-[11px] leading-4 text-muted">
-          Analyze any public GitHub repository.
+        <p className="font-mono text-[10px] leading-4 text-muted">
+          Analyze a GitHub repository you can access.
         </p>
 
         {pending ? (
           <p
-            className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-[11px] text-muted"
+            className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 font-mono text-[10px] text-muted"
             role="status"
             aria-live="polite"
           >
@@ -107,7 +108,7 @@ export function AnalyzeForm() {
 
         {successMessage ? (
           <p
-            className="rounded-lg border border-border bg-background px-3 py-2 text-[11px] text-foreground"
+            className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-[10px] text-foreground"
             role="status"
             aria-live="polite"
           >
@@ -117,7 +118,7 @@ export function AnalyzeForm() {
 
         {error ? (
           <p
-            className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-[11px] text-red-300"
+            className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[10px] text-red-300"
             role="alert"
           >
             {error.message}

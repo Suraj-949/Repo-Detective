@@ -23,8 +23,7 @@ enum AnalysisStatus {
   FAILED
 }
 
-/// Mirrors GitHub's repository visibility. Only PUBLIC repositories are
-/// currently importable, but the enum keeps room for future visibility modes.
+/// Mirrors GitHub's repository visibility.
 enum RepositoryVisibility {
   PUBLIC
   PRIVATE
@@ -37,13 +36,18 @@ enum FileType {
   DIRECTORY
 }
 
-/// An imported GitHub repository. One row per GitHub repository, regardless
-/// of how many times it is analysed.
+enum GithubOAuthFlow {
+  USER_AUTHORIZATION
+  INSTALLATION
+}
+
+/// A repository cache is private to the Repo Detective user who imported it.
 model Repository {
   id              String               @id @default(uuid()) @db.Uuid
-  githubId        String?              @unique
+  ownerUserId     String?              @db.Uuid
+  githubId        String?
   name            String
-  fullName        String               @unique
+  fullName        String
   description     String?
   url             String
   defaultBranch   String?
@@ -56,8 +60,12 @@ model Repository {
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
-  analyses RepositoryAnalysis[]
+  ownerUser User?                @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  analyses  RepositoryAnalysis[]
 
+  @@unique([ownerUserId, githubId])
+  @@unique([ownerUserId, fullName])
+  @@index([ownerUserId, updatedAt])
   @@index([status])
   @@index([primaryLanguage])
   @@index([updatedAt])
@@ -76,8 +84,74 @@ model User {
   updatedAt DateTime @updatedAt
 
   refreshSessions RefreshSession[]
+  githubAppAuthorization GithubAppAuthorization?
+  githubInstallations    UserGithubInstallation[]
+  githubOAuthStates      GithubOAuthState[]
+  repositories           Repository[]
 
   @@map("users")
+}
+
+/// GitHub App user-to-server tokens, encrypted using the server key ring.
+model GithubAppAuthorization {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String   @unique @db.Uuid
+  accessTokenCiphertext  String   @db.Text
+  refreshTokenCiphertext String   @db.Text
+  accessTokenExpiresAt   DateTime
+  refreshTokenExpiresAt  DateTime
+  connectedAt            DateTime @default(now())
+  lastValidatedAt        DateTime?
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("github_app_authorizations")
+}
+
+/// GitHub App installation metadata received from GitHub and installation webhooks.
+model GithubInstallation {
+  installationId String   @id
+  accountId      String
+  accountLogin   String
+  accountType    String
+  permissions    Json?
+  suspendedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users UserGithubInstallation[]
+
+  @@index([accountId])
+  @@map("github_installations")
+}
+
+model UserGithubInstallation {
+  userId         String   @db.Uuid
+  installationId String
+  createdAt      DateTime @default(now())
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installation GithubInstallation @relation(fields: [installationId], references: [installationId], onDelete: Cascade)
+
+  @@id([userId, installationId])
+  @@index([installationId])
+  @@map("user_github_installations")
+}
+
+/// One-time state values bind GitHub App callbacks to an authenticated user and flow.
+model GithubOAuthState {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @db.Uuid
+  stateHash String          @unique
+  flow      GithubOAuthFlow
+  expiresAt DateTime
+  createdAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("github_oauth_states")
 }
 
 /// A rotating, hashed refresh token. The raw token is only sent in an

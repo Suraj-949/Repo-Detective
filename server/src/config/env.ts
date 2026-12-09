@@ -10,6 +10,11 @@ const optionalNonEmptyString = z.preprocess(
   z.string().trim().min(1).optional(),
 );
 
+const optionalJwtSecret = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().trim().min(32, "JWT_ACCESS_SECRET must be at least 32 characters").optional(),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().max(65_535).default(5000),
@@ -22,6 +27,12 @@ const envSchema = z.object({
       "DATABASE_URL must be a PostgreSQL connection string",
     ),
   GITHUB_TOKEN: optionalNonEmptyString,
+  GITHUB_CLIENT_ID: optionalNonEmptyString,
+  GITHUB_CLIENT_SECRET: optionalNonEmptyString,
+  GITHUB_CALLBACK_URL: z.url().default("http://localhost:5000/api/auth/github/callback"),
+  JWT_ACCESS_SECRET: optionalJwtSecret,
+  AUTH_FRONTEND_URL: z.url().default("http://localhost:3000"),
+  AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   GITHUB_API_URL: z.url().default("https://api.github.com"),
   CORS_ORIGIN: z.string().trim().default("http://localhost:3000"),
   GITHUB_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),

@@ -1,9 +1,9 @@
 // Repo Detective — Codebase Explorer schema
 // Prisma 7 / PostgreSQL
 //
-// Scope: only the models required by Module 1 (Codebase Explorer).
-// Auth, graph, interview-prep, contribution-guide and RAG models are
-// intentionally omitted until their modules are implemented.
+// Scope: Codebase Explorer and GitHub authentication models.
+// Graph, interview-prep, contribution-guide and RAG models are intentionally
+// omitted until their modules are implemented.
 
 generator client {
   provider = "prisma-client"
@@ -62,6 +62,39 @@ model Repository {
   @@index([primaryLanguage])
   @@index([updatedAt])
   @@map("repositories")
+}
+
+/// A GitHub OAuth identity used to authenticate a Repo Detective user.
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  githubId  String   @unique
+  login     String
+  name      String?
+  email     String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  refreshSessions RefreshSession[]
+
+  @@map("users")
+}
+
+/// A rotating, hashed refresh token. The raw token is only sent in an
+/// HttpOnly cookie and is never persisted.
+model RefreshSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("refresh_sessions")
 }
 
 /// One analysis run of a repository. Multiple runs are retained so the

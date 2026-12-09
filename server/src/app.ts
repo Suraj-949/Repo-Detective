@@ -6,6 +6,7 @@ import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 import { notFoundMiddleware } from "./middleware/not-found.middleware.js";
+import authRoutes from "./routes/auth.routes.js";
 import repositoryRoutes from "./routes/repository.routes.js";
 import { asyncHandler } from "./utils/async-handler.js";
 import { HttpError } from "./utils/http-error.js";
@@ -39,7 +40,8 @@ app.use(
       );
     },
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Accept"],
+    allowedHeaders: ["Authorization", "Content-Type", "Accept"],
+    credentials: true,
     maxAge: 86_400,
   }),
 );
@@ -60,6 +62,15 @@ const apiRateLimiter = rateLimit({
 
 app.use("/api", apiRateLimiter);
 app.use(express.json({ limit: "100kb" }));
+app.use(
+  "/api/auth",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
 
 app.get(
   "/api/health",
@@ -87,6 +98,7 @@ app.get(
   }),
 );
 
+app.use("/api/auth", authRoutes);
 app.use("/api/repositories", repositoryRoutes);
 
 app.use(notFoundMiddleware);

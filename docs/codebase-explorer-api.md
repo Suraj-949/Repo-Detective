@@ -1,8 +1,9 @@
 # Repo Detective — Codebase Explorer API
 
-Backend foundation for **Module 1: Codebase Explorer** only. Imports public GitHub
-repositories, stores file-tree metadata, and produces deterministic repository
-analysis. No LLM, graph visualizer, interview-prep, contribution-guide or RAG
+Backend foundation for Codebase Explorer and GitHub sign-in. Imports public
+GitHub repositories, stores file-tree metadata, produces deterministic
+repository analysis, and issues JWT access tokens with rotating refresh
+sessions. No LLM, graph visualizer, interview-prep, contribution-guide or RAG
 features are implemented.
 
 ## Stack
@@ -13,6 +14,7 @@ features are implemented.
 - PostgreSQL 18
 - Zod 4 validation
 - Helmet, CORS, express-rate-limit
+- GitHub OAuth, JOSE JWT access tokens, hashed refresh sessions
 
 ## Backend layout
 
@@ -21,21 +23,26 @@ server/
 ├── prisma/
 │   ├── schema.prisma
 │   └── migrations/
-│       └── <timestamp>_init_codebase_explorer/migration.sql
+│       ├── <timestamp>_init_codebase_explorer/migration.sql
+│       └── <timestamp>_add_github_auth/migration.sql
 ├── src/
 │   ├── config/
 │   │   ├── database.ts        # Prisma client + pg adapter singleton
 │   │   └── env.ts             # Validated environment variables
 │   ├── controllers/
+│   │   ├── auth.controller.ts
 │   │   └── repository.controller.ts
 │   ├── services/
+│   │   ├── auth.service.ts            # GitHub OAuth, JWTs + refresh sessions
 │   │   ├── github.service.ts          # All GitHub REST API calls
 │   │   ├── repository.service.ts      # Import + read use cases
 │   │   ├── repository-tree.service.ts # Tree filtering + nested tree builder
 │   │   └── analysis.service.ts        # Deterministic technology detection
 │   ├── routes/
+│   │   ├── auth.routes.ts
 │   │   └── repository.routes.ts
 │   ├── middleware/
+│   │   ├── auth.middleware.ts
 │   │   ├── error.middleware.ts
 │   │   └── not-found.middleware.ts
 │   ├── validators/
@@ -62,6 +69,12 @@ Copy `server/.env.example` to `server/.env` and set real values.
 | `DATABASE_URL` | yes | — | PostgreSQL connection string |
 | `PORT` | no | `5000` | HTTP port |
 | `GITHUB_TOKEN` | no | — | Raises GitHub API limit from 60 to 5,000 req/hour |
+| `GITHUB_CLIENT_ID` | auth | — | GitHub OAuth App client ID |
+| `GITHUB_CLIENT_SECRET` | auth | — | GitHub OAuth App client secret |
+| `GITHUB_CALLBACK_URL` | no | `http://localhost:5000/api/auth/github/callback` | OAuth App callback URL |
+| `JWT_ACCESS_SECRET` | auth | — | At least 32 characters; signs access JWTs |
+| `AUTH_FRONTEND_URL` | no | `http://localhost:3000` | Redirect after successful sign-in |
+| `AUTH_COOKIE_SAME_SITE` | no | `lax` | Refresh-cookie SameSite policy (`lax`, `strict`, or `none`) |
 | `GITHUB_API_URL` | no | `https://api.github.com` | GitHub API base URL |
 | `CORS_ORIGIN` | no | `http://localhost:3000` | Comma-separated allowed browser origins |
 | `GITHUB_REQUEST_TIMEOUT_MS` | no | `15000` | GitHub request timeout |
@@ -74,6 +87,13 @@ Example:
 ```
 DATABASE_URL=postgresql://user:<password>@localhost:5432/repo_detective?schema=public
 ```
+
+For GitHub sign-in, create an OAuth App with the callback URL above and set
+`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and a high-entropy
+`JWT_ACCESS_SECRET`. The raw refresh token is only stored in an HttpOnly cookie;
+the database stores its SHA-256 hash. In production, refresh cookies use
+`Secure`; set `AUTH_COOKIE_SAME_SITE=none` when the frontend and API are on
+different sites, and serve both over HTTPS.
 
 ### Local database setup
 
@@ -142,6 +162,11 @@ never returned.
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness + database connectivity |
+| GET | `/api/auth/github` | Start GitHub OAuth sign-in |
+| GET | `/api/auth/github/callback` | Complete OAuth, set refresh cookie, redirect to frontend |
+| POST | `/api/auth/refresh` | Rotate refresh cookie and return a short-lived access JWT |
+| POST | `/api/auth/logout` | Revoke refresh session and clear cookie |
+| GET | `/api/auth/me` | Return the current user; requires a Bearer access JWT |
 | POST | `/api/repositories/import` | Import a public GitHub repository |
 | GET | `/api/repositories` | List imported repositories (paginated) |
 | GET | `/api/repositories/:id` | Repository overview |
@@ -167,6 +192,26 @@ never returned.
 
 Returns `503 DATABASE_UNAVAILABLE` when the API process is alive but PostgreSQL
 cannot be reached.
+
+### GitHub authentication
+
+1. Navigate the browser to `GET /api/auth/github`.
+2. The API sets a short-lived HttpOnly OAuth state cookie and redirects to
+   GitHub. The callback validates and consumes that state.
+3. The callback upserts the GitHub user, creates a refresh session, stores its
+   hash in PostgreSQL, sets the raw refresh token as an HttpOnly cookie, and
+   redirects to `AUTH_FRONTEND_URL`.
+4. The frontend calls `POST /api/auth/refresh` with credentials included to
+   receive a 15-minute JWT access token. The refresh token is rotated on every
+   successful refresh.
+5. Send the access token as `Authorization: Bearer <token>` to
+   `GET /api/auth/me` and other routes protected with the exported auth
+   middleware. `POST /api/auth/logout` revokes the refresh session.
+
+The refresh and logout endpoints require an allowed `Origin`. CORS allows
+credentials only for the configured `CORS_ORIGIN` allowlist. Repository
+endpoints remain unauthenticated until frontend token handling and per-user
+repository authorization are integrated.
 
 ### POST /api/repositories/import
 
@@ -287,6 +332,16 @@ Returns the most recent `COMPLETED` analysis (ordered by `analyzedAt`, then
 
 ## Data model
 
+### User (`users`)
+
+GitHub identity fields (`githubId`, `login`, `name`, `email`, `avatarUrl`).
+`githubId` is unique so repeated OAuth sign-ins update the same account.
+
+### RefreshSession (`refresh_sessions`)
+
+Stores one hashed, rotating refresh token per active session, its expiry, and
+optional revocation time. Sessions are cascade-deleted with their user.
+
 ### Repository (`repositories`)
 
 One row per GitHub repository. Unique `githubId` and `fullName`; indexes on
@@ -371,7 +426,8 @@ added later without changing persistence.
 
 ## Known limitations
 
-- No authentication/authorization yet (as scoped).
+- Repository endpoints are not yet user-scoped or protected; frontend
+  authentication and authorization integration is still required.
 - JSON body limit is 100 KiB; file content responses are limited to 256 KiB.
 - Imports run synchronously in the request; very large repositories can take
   time. A job queue is intentionally out of scope (no Redis/BullMQ).

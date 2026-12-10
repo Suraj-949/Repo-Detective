@@ -16,7 +16,6 @@ import {
   formatRelativeTime,
 } from "@/lib/format";
 import { StatusBadge } from "@/components/common/status-badge";
-import { TechStack } from "./tech-stack";
 
 interface RepositoryOverviewProps {
   overview: RepositoryOverviewType;
@@ -136,9 +135,26 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
           icon={Files}
         />
         <Stat
-          label="Updated"
-          value={formatRelativeTime(overview.updatedAt)}
-          title={formatDateTime(overview.updatedAt)}
+          label="Last commit"
+          value={
+            overview.lastCommit?.committedAt
+              ? formatRelativeTime(overview.lastCommit.committedAt)
+              : "unknown"
+          }
+          title={
+            overview.lastCommit
+              ? [
+                  overview.lastCommit.message ?? "No commit message",
+                  overview.lastCommit.author ? `by ${overview.lastCommit.author}` : null,
+                  overview.lastCommit.sha.slice(0, 7),
+                  overview.lastCommit.committedAt
+                    ? formatDateTime(overview.lastCommit.committedAt)
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "No commit metadata has been recorded for this repository yet."
+          }
           icon={Clock}
         />
       </div>
@@ -179,21 +195,20 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
         </div>
       ) : null}
 
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
-            <span className="text-accent-soft/60">{"// "}</span>Tech Stack
-          </h3>
-          <p className="font-mono text-[10px] text-muted">
-            {overview.analysisCount}{" "}
-            {overview.analysisCount === 1 ? "analysis" : "analyses"} · last{" "}
-            {formatRelativeTime(overview.latestCompletedAnalysis?.analyzedAt)}
-          </p>
+      {overview.lastCommit ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 px-5 py-3 text-xs text-muted sm:px-6">
+          <GitBranch className="size-3.5 shrink-0 text-accent-soft" aria-hidden="true" />
+          <span className="min-w-0 truncate text-foreground">
+            {overview.lastCommit.message ?? "No commit message"}
+          </span>
+          {overview.lastCommit.author ? (
+            <span className="text-muted">by {overview.lastCommit.author}</span>
+          ) : null}
+          <span className="font-mono text-[11px] text-muted/80">
+            {overview.lastCommit.sha.slice(0, 7)}
+          </span>
         </div>
-        <div id="tech-stack" className="mt-4 scroll-mt-24">
-          <TechStack technologies={overview.technologies} />
-        </div>
-      </div>
+      ) : null}
     </section>
   );
 }

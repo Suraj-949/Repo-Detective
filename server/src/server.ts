@@ -2,9 +2,14 @@ import { createServer } from "node:http";
 import app from "./app.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
+import {
+  startAiCacheMaintenance,
+  stopAiCacheMaintenance,
+} from "./services/ai-cache-maintenance.service.js";
 
 async function bootstrap(): Promise<void> {
   await connectDatabase();
+  startAiCacheMaintenance();
 
   const server = createServer(app);
 
@@ -21,6 +26,7 @@ async function bootstrap(): Promise<void> {
     }
     shuttingDown = true;
     console.log(`Received ${signal}. Shutting down gracefully...`);
+    stopAiCacheMaintenance();
 
     const forceExitTimer = setTimeout(() => {
       console.error("Graceful shutdown timed out. Forcing exit.");

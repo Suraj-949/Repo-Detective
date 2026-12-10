@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useAiChat } from "@/lib/hooks/use-ai";
+import { buildTaskCacheKey } from "@/lib/explore/cache-key";
 import { AiAnswer } from "./ai-answer";
 import { panelClass, primaryButtonClass, sectionHeadingClass } from "./ui";
 
@@ -33,6 +34,9 @@ export function AiTaskCard({
 }: AiTaskCardProps) {
   const mutation = useAiChat();
   const autoRunRef = useRef(false);
+  const cacheKey = prompt
+    ? buildTaskCacheKey(title, prompt, filePaths ?? [])
+    : undefined;
 
   function run() {
     if (!prompt || mutation.isPending) {
@@ -43,6 +47,7 @@ export function AiTaskCard({
       repositoryId,
       messages: [{ role: "user", content: prompt }],
       ...(filePaths && filePaths.length > 0 ? { filePaths } : {}),
+      cacheKey,
     });
   }
 
@@ -55,6 +60,7 @@ export function AiTaskCard({
       repositoryId,
       messages: [{ role: "user", content: prompt }],
       ...(filePaths && filePaths.length > 0 ? { filePaths } : {}),
+      cacheKey,
     });
     // The initial prompt is intentionally only auto-run once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,6 +101,8 @@ export function AiTaskCard({
             model={mutation.data?.model}
             usage={mutation.data?.usage}
             usedUserKey={mutation.data?.usedUserKey}
+            cached={mutation.data?.cached}
+            cacheStatus={mutation.data?.cacheStatus}
             onRetry={run}
             onOpenAiSettings={onOpenAiSettings}
           />

@@ -112,6 +112,23 @@ const envSchema = z.object({
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(32_000).default(2_048),
   AI_MAX_CONTEXT_CHARS: z.coerce.number().int().positive().max(200_000).default(24_000),
   AI_MAX_REQUEST_CHARS: z.coerce.number().int().positive().max(200_000).default(60_000),
+  // PostgreSQL-backed explanation cache. Retention is based on the last time an
+  // entry was served, so frequently used explanations are not deleted.
+  AI_CACHE_RETENTION_DAYS: z.coerce.number().int().positive().max(3_650).default(30),
+  AI_CACHE_CLEANUP_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .min(60_000)
+    .default(6 * 60 * 60 * 1000),
+  AI_CACHE_LOCK_TTL_MS: z.coerce.number().int().positive().default(120_000),
+  AI_CACHE_LOCK_WAIT_MS: z.coerce.number().int().positive().default(90_000),
+  // Best-effort commit refresh used by the overview before AI cache validation.
+  REPOSITORY_COMMIT_SYNC_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5 * 60 * 1000),
 }).superRefine((configuration, context) => {
   const appConfigured = Boolean(
     configuration.GITHUB_APP_CLIENT_ID ||

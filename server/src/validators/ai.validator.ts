@@ -39,6 +39,13 @@ export const aiChatSchema = z
     model: z.string().trim().min(1).max(200).optional(),
     temperature: z.number().min(0).max(2).optional(),
     maxTokens: z.number().int().min(64).max(8_192).optional(),
+    /**
+     * Stable identifier for the intent of this request (for example
+     * `file:src/app.ts:summary`). When provided with a repositoryId, the
+     * server returns a previously generated answer instead of calling the AI
+     * provider again for the same repository commit.
+     */
+    cacheKey: z.string().trim().min(1).max(200).optional(),
   })
   .strict();
 

@@ -24,6 +24,14 @@ export interface GitHubRepositoryMetadata {
   isFork: boolean;
 }
 
+export interface GitHubCommitMetadata {
+  sha: string;
+  message: string | null;
+  authorName: string | null;
+  authorLogin: string | null;
+  committedAt: string | null;
+}
+
 export interface GitHubTreeEntry {
   path: string;
   type: "blob" | "tree" | "commit";
@@ -64,6 +72,12 @@ interface GitHubTreeItemApiResponse {
   type?: unknown;
   sha?: unknown;
   size?: unknown;
+}
+
+interface GitHubCommitApiResponse {
+  sha?: unknown;
+  commit?: unknown;
+  author?: unknown;
 }
 
 
@@ -305,6 +319,63 @@ export async function getRepositoryMetadata(
 
 
 
+
+/**
+ * Fetches the latest commit on a branch. This is best-effort metadata for the
+ * overview and cache invalidation; callers should tolerate a null result.
+ */
+export async function getLatestCommit(
+  owner: string,
+  repo: string,
+  ref: string,
+  accessToken: string,
+): Promise<GitHubCommitMetadata | null> {
+  const response = await fetch(
+    buildApiUrl(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?sha=${encodeURIComponent(ref)}&per_page=1`,
+    ),
+    {
+      method: "GET",
+      headers: buildHeaders(GITHUB_ACCEPT_JSON, accessToken),
+      redirect: "follow",
+      signal: AbortSignal.timeout(env.GITHUB_REQUEST_TIMEOUT_MS),
+    },
+  ).catch(() => null);
+
+  if (!response || !response.ok) {
+    return null;
+  }
+
+  const data: unknown = await response.json().catch(() => null);
+  const list = Array.isArray(data) ? data : [];
+  const first = isRecord(list[0]) ? (list[0] as GitHubCommitApiResponse) : null;
+
+  if (!first || typeof first.sha !== "string" || first.sha.length === 0) {
+    return null;
+  }
+
+  const commit = isRecord(first.commit) ? first.commit : null;
+  const author = isRecord(first.author) ? first.author : null;
+  const commitAuthor = commit && isRecord(commit.author) ? commit.author : null;
+
+  const message =
+    commit && typeof commit.message === "string"
+      ? commit.message.split(/\r?\n/)[0]?.trim() || null
+      : null;
+  const authorName =
+    commitAuthor && typeof commitAuthor.name === "string" ? commitAuthor.name : null;
+  const authorLogin = author && typeof author.login === "string" ? author.login : null;
+  const committedAt =
+    commitAuthor && typeof commitAuthor.date === "string" ? commitAuthor.date : null;
+
+  return {
+    sha: first.sha,
+    message: message ? message.slice(0, 300) : null,
+    authorName,
+    authorLogin,
+    committedAt,
+  };
+}
 
 /**
  * Retrieves the full recursive file tree for a branch (or commit-ish ref).

@@ -56,12 +56,19 @@ model Repository {
   stars           Int                  @default(0)
   forks           Int                  @default(0)
   totalFiles      Int                  @default(0)
+  lastCommitSha     String?
+  lastCommitMessage String?
+  lastCommitAuthor  String?
+  lastCommitAt      DateTime?
+  lastCommitSyncedAt DateTime?
   status          AnalysisStatus       @default(PENDING)
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
   ownerUser User?                @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   analyses  RepositoryAnalysis[]
+  aiExplanations AiExplanation[]
+  aiExplanationLocks AiExplanationLock[]
 
   @@unique([ownerUserId, githubId])
   @@unique([ownerUserId, fullName])
@@ -89,6 +96,8 @@ model User {
   githubOAuthStates      GithubOAuthState[]
   repositories           Repository[]
   aiCredential           UserAiCredential?
+  aiExplanations         AiExplanation[]
+  aiExplanationLocks     AiExplanationLock[]
 
   @@map("users")
 }
@@ -241,4 +250,53 @@ model RepositoryFile {
   @@index([analysisId, extension])
   @@index([path])
   @@map("repository_files")
+}
+
+/// A persisted AI explanation or summary for a repository, keyed by the
+/// user's request intent and a deterministic cache version so repeat views do
+/// not re-send the same prompt to the AI provider.
+model AiExplanation {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  repositoryId     String   @db.Uuid
+  cacheKey         String
+  version          String
+  model            String
+  content          String   @db.Text
+  usedUserKey      Boolean  @default(false)
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  generatedAt      DateTime @default(now())
+  lastAccessedAt   DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, repositoryId, cacheKey])
+  @@index([repositoryId, version])
+  @@index([lastAccessedAt])
+  @@map("ai_explanations")
+}
+
+/// A short-lived generation lease. It prevents two identical cache misses from
+/// calling the AI provider concurrently. Rows expire so a crashed process can
+/// never hold a lock indefinitely.
+model AiExplanationLock {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  repositoryId String   @db.Uuid
+  cacheKey     String
+  version      String
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, repositoryId, cacheKey, version])
+  @@index([expiresAt])
+  @@map("ai_explanation_locks")
 }

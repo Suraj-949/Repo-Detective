@@ -26,8 +26,10 @@ import {
   shortPath,
   type RepositoryIndex,
 } from "@/lib/explore/analysis";
+import { buildFileCacheKey } from "@/lib/explore/cache-key";
 import { formatBytes } from "@/lib/format";
 import { AiAnswer } from "./ai-answer";
+import { CodeView } from "./code-view";
 import { FilePicker } from "./file-picker";
 import {
   badgeClass,
@@ -258,15 +260,15 @@ export function FileExplorer({
       return null;
     }
     if (mode === "walkthrough" && totalSections > 1) {
-      return `${selectedPath}:walkthrough:${safeSection}`;
+      return buildFileCacheKey({ path: selectedPath, mode, section: safeSection });
     }
     if (mode === "functions") {
-      return `${selectedPath}:functions:${functionName.trim().toLowerCase()}`;
+      return buildFileCacheKey({ path: selectedPath, mode, focus: functionName });
     }
     if (mode === "ask") {
-      return `${selectedPath}:ask:${question.trim()}`;
+      return buildFileCacheKey({ path: selectedPath, mode, focus: question });
     }
-    return `${selectedPath}:${mode}`;
+    return buildFileCacheKey({ path: selectedPath, mode });
   }, [functionName, mode, question, safeSection, selectedPath, totalSections]);
 
   const runPrompt = useCallback(
@@ -286,6 +288,7 @@ export function FileExplorer({
           repositoryId,
           messages: [{ role: "user", content: prompt }],
           filePaths,
+          cacheKey: key,
         });
         setAnswers((current) => ({ ...current, [key]: result }));
       } catch (error) {
@@ -296,36 +299,6 @@ export function FileExplorer({
     },
     [mutateAsync, repositoryId],
   );
-
-  useEffect(() => {
-    if (
-      mode !== "summary" ||
-      !selectedPath ||
-      !insight ||
-      !aiReady ||
-      !contentQuery.data ||
-      contentQuery.data.file.isBinary
-    ) {
-      return;
-    }
-
-    const key = `${selectedPath}:summary`;
-    if (answers[key] || errors[key] || pendingKey) {
-      return;
-    }
-
-    void runPrompt(key, buildSummaryPrompt(selectedPath, insight.lineCount), [selectedPath]);
-  }, [
-    aiReady,
-    answers,
-    contentQuery.data,
-    errors,
-    insight,
-    mode,
-    pendingKey,
-    runPrompt,
-    selectedPath,
-  ]);
 
   const currentPrompt = useMemo(() => {
     if (!selectedPath || !insight) {
@@ -604,26 +577,13 @@ export function FileExplorer({
                         </button>
                       ) : null}
                     </div>
-                    <div className="scrollbar-thin max-h-[640px] overflow-auto">
-                      <pre className="min-w-max p-3.5 font-mono text-[11.5px] leading-5 text-muted">
-                        {visibleLines.map((line, index) => {
-                          const lineNumber = index + 1;
-                          return (
-                            <span
-                              key={lineNumber}
-                              id={`file-line-${lineNumber}`}
-                              className={`block ${
-                                highlightLine === lineNumber ? "bg-accent/[0.18] text-foreground" : ""
-                              }`}
-                            >
-                              <span className="mr-3 inline-block w-10 shrink-0 text-right text-muted/50 select-none">
-                                {lineNumber}
-                              </span>
-                              {line || " "}
-                            </span>
-                          );
-                        })}
-                      </pre>
+                    <div className="scrollbar-thin max-h-[640px] overflow-auto bg-[#1e1e1e]">
+                      <CodeView
+                        code={visibleLines.join("\n")}
+                        extension={selectedFile?.extension ?? null}
+                        language={selectedFile?.language ?? null}
+                        highlightLine={highlightLine}
+                      />
                     </div>
                   </div>
 
@@ -763,7 +723,7 @@ export function FileExplorer({
                         {isCurrentPending
                           ? "Generating…"
                           : mode === "summary"
-                            ? "Refresh summary"
+                            ? "Generate summary"
                             : "Generate explanation"}
                       </button>
 
@@ -787,15 +747,15 @@ export function FileExplorer({
                           model={currentAnswer.model}
                           usage={currentAnswer.usage}
                           usedUserKey={currentAnswer.usedUserKey}
+                          cached={currentAnswer.cached}
+                          cacheStatus={currentAnswer.cacheStatus}
                           onRetry={generateCurrent}
                           onOpenAiSettings={onOpenAiSettings}
                         />
                       ) : (
                         <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs leading-relaxed text-muted">
                           {aiReady
-                            ? mode === "summary"
-                              ? "The quick summary starts automatically once the file content loads."
-                              : "Choose Generate explanation to run this mode."
+                            ? "Choose Generate explanation to run this mode. Results are cached per commit, so repeat views do not call the AI again."
                             : "Add an AI key to generate a file explanation."}
                         </p>
                       )}

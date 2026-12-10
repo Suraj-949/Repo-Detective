@@ -137,6 +137,13 @@ interface LatestAnalysisSummary {
   createdAt: string;
 }
 
+export interface RepositoryCommit {
+  sha: string;
+  message: string | null;
+  author: string | null;
+  committedAt: string | null;
+}
+
 export interface RepositoryOverview {
   id: string;
   name: string;
@@ -160,6 +167,7 @@ export interface RepositoryOverview {
   analysisCount: number;
   createdAt: string;
   updatedAt: string;
+  lastCommit: RepositoryCommit | null;
 }
 
 export interface RepositoryTreeNode {
@@ -311,6 +319,7 @@ export interface AiChatRequest {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  cacheKey?: string;
 }
 
 export interface AiChatUsage {
@@ -319,6 +328,8 @@ export interface AiChatUsage {
   totalTokens: number | null;
 }
 
+export type AiCacheStatus = "hit" | "fresh" | "regenerated";
+
 export interface AiChatResult {
   id: string;
   model: string;
@@ -326,4 +337,7 @@ export interface AiChatResult {
   provider: "openrouter";
   usedUserKey: boolean;
   usage: AiChatUsage | null;
+  cached?: boolean;
+  cachedAt?: string | null;
+  cacheStatus?: AiCacheStatus;
 }

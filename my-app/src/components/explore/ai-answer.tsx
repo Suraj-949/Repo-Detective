@@ -3,7 +3,7 @@
 import { AlertTriangle, KeyRound, Loader2, RotateCw, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { toApiError } from "@/lib/api/client";
-import type { AiChatUsage } from "@/lib/api/types";
+import type { AiCacheStatus, AiChatUsage } from "@/lib/api/types";
 import { primaryButtonClass, secondaryButtonClass } from "./ui";
 
 interface AiAnswerProps {
@@ -11,6 +11,8 @@ interface AiAnswerProps {
   model?: string | null;
   usage?: AiChatUsage | null;
   usedUserKey?: boolean;
+  cached?: boolean;
+  cacheStatus?: AiCacheStatus;
   pending?: boolean;
   error?: unknown;
   onRetry?: () => void;
@@ -219,6 +221,8 @@ export function AiAnswer({
   model,
   usage,
   usedUserKey,
+  cached,
+  cacheStatus,
   pending,
   error,
   onRetry,
@@ -280,6 +284,9 @@ export function AiAnswer({
     );
   }
 
+  const resolvedCacheStatus: AiCacheStatus =
+    cacheStatus ?? (cached ? "hit" : "fresh");
+
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border/70 bg-background/60 p-4">
@@ -290,6 +297,21 @@ export function AiAnswer({
           <Sparkles className="size-3.5 text-accent-soft" aria-hidden="true" />
           AI interpretation — verify important claims against the source.
         </span>
+        {resolvedCacheStatus === "hit" ? (
+          <span className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/[0.12] px-1.5 py-0.5 text-[11px] font-medium text-accent-soft">
+            saved · no new AI call
+          </span>
+        ) : null}
+        {resolvedCacheStatus === "fresh" ? (
+          <span className="inline-flex items-center gap-1 rounded border border-border/80 bg-background px-1.5 py-0.5 text-[11px] font-medium text-muted">
+            new response
+          </span>
+        ) : null}
+        {resolvedCacheStatus === "regenerated" ? (
+          <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">
+            regenerated · replaced older answer
+          </span>
+        ) : null}
         {model ? <span className="font-mono text-[11px]">model: {model}</span> : null}
         {usage?.totalTokens ? <span className="font-mono text-[11px]">{usage.totalTokens} tokens</span> : null}
         {typeof usedUserKey === "boolean" ? (

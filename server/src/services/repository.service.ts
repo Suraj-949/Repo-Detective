@@ -13,6 +13,7 @@ import { looksBinary, detectContentLanguage } from "../utils/repository-file.js"
 import { detectTechnologies, MANIFEST_FILES } from "./analysis.service.js";
 import {
   fetchFileContent,
+  getLatestCommit,
   getRepositoryMetadata,
   getRepositoryTree as getGitHubRepositoryTree,
   tryGetTextFile,
@@ -36,6 +37,9 @@ const ANALYSIS_ERROR_MAX_LENGTH = 1000;
 
 /** Serializes concurrent imports of the same repository within this process. */
 const activeImports = new Map<string, Promise<ImportRepositoryResult>>();
+
+/** Prevents overlapping best-effort commit refreshes for one repository. */
+const activeCommitSyncs = new Set<string>();
 
 export interface ImportRepositoryResult {
   repository: {
@@ -229,10 +233,25 @@ async function performImport(
   normalizedUrl: string,
 ): Promise<ImportRepositoryResult> {
   const metadata = await getRepositoryMetadata(owner, repo, accessToken);
+  const latestCommit = await getLatestCommit(
+    owner,
+    repo,
+    metadata.defaultBranch,
+    accessToken,
+  );
 
   const data = {
     ...repositoryUpdateData(metadata),
     url: metadata.url || normalizedUrl,
+    ...(latestCommit
+      ? {
+          lastCommitSha: latestCommit.sha,
+          lastCommitMessage: latestCommit.message,
+          lastCommitAuthor: latestCommit.authorLogin ?? latestCommit.authorName,
+          lastCommitAt: latestCommit.committedAt ? new Date(latestCommit.committedAt) : null,
+          lastCommitSyncedAt: new Date(),
+        }
+      : {}),
   };
 
   let repository = await prisma.repository.findFirst({
@@ -398,10 +417,84 @@ async function performImport(
   }
 }
 
+/**
+ * Best-effort refresh of the repository's latest commit. It runs at most once
+ * per configured interval, never overwrites valid metadata when GitHub fails,
+ * and keeps the AI cache version aligned with the latest known commit.
+ */
+export async function refreshRepositoryCommitIfStale(
+  userId: string,
+  repositoryId: string,
+): Promise<void> {
+  if (activeCommitSyncs.has(repositoryId)) {
+    return;
+  }
 
+  activeCommitSyncs.add(repositoryId);
 
+  try {
+    const repository = await prisma.repository.findFirst({
+      where: { id: repositoryId, ownerUserId: userId },
+      select: {
+        fullName: true,
+        defaultBranch: true,
+        lastCommitSyncedAt: true,
+      },
+    });
 
+    if (!repository) {
+      return;
+    }
 
+    const lastSyncedAt = repository.lastCommitSyncedAt?.getTime() ?? 0;
+    if (Date.now() - lastSyncedAt < env.REPOSITORY_COMMIT_SYNC_INTERVAL_MS) {
+      return;
+    }
+
+    const [owner, repo] = repository.fullName.split("/");
+    if (!owner || !repo) {
+      return;
+    }
+
+    const accessToken = await getFreshGithubAppToken(userId);
+    const latestCommit = await getLatestCommit(
+      owner,
+      repo,
+      repository.defaultBranch ?? "main",
+      accessToken,
+    );
+
+    if (!latestCommit) {
+      // Record the attempt so a temporarily failing GitHub endpoint is not hit
+      // on every overview request. Existing commit metadata is left untouched.
+      await prisma.repository
+        .update({
+          where: { id: repositoryId },
+          data: { lastCommitSyncedAt: new Date() },
+        })
+        .catch(() => undefined);
+      return;
+    }
+
+    await prisma.repository.update({
+      where: { id: repositoryId },
+      data: {
+        lastCommitSha: latestCommit.sha,
+        lastCommitMessage: latestCommit.message,
+        lastCommitAuthor: latestCommit.authorLogin ?? latestCommit.authorName,
+        lastCommitAt: latestCommit.committedAt ? new Date(latestCommit.committedAt) : null,
+        lastCommitSyncedAt: new Date(),
+      },
+    });
+  } catch (error) {
+    // Network failures, revoked tokens and rate limits must leave the existing
+    // repository data usable.
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[repository-sync] commit refresh failed for ${repositoryId}: ${message}`);
+  } finally {
+    activeCommitSyncs.delete(repositoryId);
+  }
+}
 
 
 /**
@@ -718,6 +811,9 @@ async function resolveReadableAnalysis(
 
 export async function getRepositoryOverview(userId: string, repositoryId: string) {
   await getExplorerRepository(userId, repositoryId);
+  // Fire-and-forget: opening a repository refreshes its commit metadata at
+  // most once per interval without delaying the overview response.
+  void refreshRepositoryCommitIfStale(userId, repositoryId);
   const repository = await prisma.repository.findFirst({
     where: { id: repositoryId, ownerUserId: userId },
     include: {
@@ -786,6 +882,14 @@ export async function getRepositoryOverview(userId: string, repositoryId: string
     analysisCount: repository._count.analyses,
     createdAt: repository.createdAt,
     updatedAt: repository.updatedAt,
+    lastCommit: repository.lastCommitSha
+      ? {
+          sha: repository.lastCommitSha,
+          message: repository.lastCommitMessage,
+          author: repository.lastCommitAuthor,
+          committedAt: repository.lastCommitAt,
+        }
+      : null,
   };
 }
 

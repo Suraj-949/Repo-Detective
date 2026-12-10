@@ -48,6 +48,14 @@ export const fileContentQuerySchema = z.object({
   analysisId: z.uuid("analysisId must be a UUID.").optional(),
 });
 
+export const graphQuerySchema = z.object({
+  analysisId: z.uuid("analysisId must be a UUID.").optional(),
+  includeTests: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+});
+
 export const analysisHistoryQuerySchema = z.object({
   status: z.enum(["PENDING", "PROCESSING", "COMPLETED", "FAILED"]).optional(),
   page: paginationFields.page,
@@ -60,3 +68,4 @@ export type ListFilesQuery = z.infer<typeof listFilesQuerySchema>;
 export type FileContentQuery = z.infer<typeof fileContentQuerySchema>;
 export type AnalysisHistoryQuery = z.infer<typeof analysisHistoryQuerySchema>;
 export type TreeQuery = z.infer<typeof treeQuerySchema>;
+export type GraphQuery = z.infer<typeof graphQuerySchema>;

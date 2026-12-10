@@ -59,3 +59,34 @@ body {
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* React Flow chrome tuned to the charcoal / dark-green theme. */
+.react-flow {
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: #1c1e22;
+  --xy-controls-button-color: #b9bbc0;
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-minimap-background-color: var(--background);
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+.react-flow .react-flow__controls {
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.react-flow .react-flow__controls-button {
+  border-bottom: 1px solid var(--border);
+}
+
+.react-flow__node.selected {
+  outline: none;
+}
+
+.react-flow__handle {
+  border: none;
+}

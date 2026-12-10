@@ -13,15 +13,16 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
-    "test": "tsx --test test/ai-cache.test.ts test/ai-cache.integration.test.ts",
-    "test:unit": "tsx --test test/ai-cache.test.ts",
-    "test:integration": "tsx --test test/ai-cache.integration.test.ts"
+    "test": "tsx --test test/ai-cache.test.ts test/ai-cache.integration.test.ts test/graph.test.ts test/graph.integration.test.ts",
+    "test:unit": "tsx --test test/ai-cache.test.ts test/graph.test.ts",
+    "test:integration": "tsx --test test/ai-cache.integration.test.ts test/graph.integration.test.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@babel/parser": "^7.29.18",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "cors": "^2.8.6",

@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import {
   getHealth,
   getRepositoryFileContent,
+  getRepositoryGraph,
   getRepositoryOverview,
   getRepositoryTree,
   importRepository,
@@ -25,6 +26,8 @@ export const repositoryKeys = {
   all: ["repositories"] as const,
   detail: (repositoryId: string) => ["repository", repositoryId] as const,
   tree: (repositoryId: string) => ["repository", repositoryId, "tree"] as const,
+  graph: (repositoryId: string, includeTests: boolean) =>
+    ["repository", repositoryId, "graph", includeTests ? "tests" : "no-tests"] as const,
   health: ["health"] as const,
 };
 
@@ -92,6 +95,20 @@ export function useRepositoryTree(repositoryId: string | null) {
     queryKey: repositoryKeys.tree(repositoryId ?? "none"),
     queryFn: () => getRepositoryTree(repositoryId as string),
     enabled: Boolean(repositoryId),
+  });
+}
+
+export function useRepositoryGraph(
+  repositoryId: string | null,
+  includeTests = true,
+) {
+  return useQuery({
+    queryKey: repositoryKeys.graph(repositoryId ?? "none", includeTests),
+    queryFn: () => getRepositoryGraph(repositoryId as string, { includeTests }),
+    enabled: Boolean(repositoryId),
+    // The server caches by commit/parser version, so refetching is cheap.
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }
 

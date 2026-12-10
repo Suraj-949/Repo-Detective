@@ -686,15 +686,21 @@ export async function listUserAccessibleRepositories(
   };
 }
 
-interface ExplorerRepository {
+export interface ExplorerRepository {
   id: string;
   githubId: string | null;
   name: string;
   fullName: string;
   defaultBranch: string | null;
+  lastCommitSha: string | null;
+  lastCommitAt: Date | null;
 }
 
-async function getExplorerRepository(
+/**
+ * Resolves a repository the user is allowed to read and verifies the GitHub App
+ * still grants access to it. Shared with the graph service.
+ */
+export async function getExplorerRepository(
   userId: string,
   repositoryId: string,
 ): Promise<ExplorerRepository> {
@@ -706,6 +712,8 @@ async function getExplorerRepository(
       name: true,
       fullName: true,
       defaultBranch: true,
+      lastCommitSha: true,
+      lastCommitAt: true,
     },
   });
 
@@ -756,14 +764,18 @@ async function getExplorerRepository(
   return repository;
 }
 
-async function resolveReadableAnalysis(
+/**
+ * Resolves the analysis snapshot to read, preferring an explicit id, then the
+ * latest completed run. Shared with the graph service.
+ */
+export async function resolveReadableAnalysis(
   repositoryId: string,
   analysisId?: string,
-): Promise<{ id: string; status: string }> {
+): Promise<{ id: string; status: string; analyzedAt: Date | null }> {
   if (analysisId) {
     const analysis = await prisma.repositoryAnalysis.findFirst({
       where: { id: analysisId, repositoryId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, analyzedAt: true },
     });
 
     if (!analysis) {
@@ -783,7 +795,7 @@ async function resolveReadableAnalysis(
   const completed = await prisma.repositoryAnalysis.findFirst({
     where: { repositoryId, status: "COMPLETED" },
     orderBy: [{ analyzedAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true, status: true },
+    select: { id: true, status: true, analyzedAt: true },
   });
 
   if (completed) {

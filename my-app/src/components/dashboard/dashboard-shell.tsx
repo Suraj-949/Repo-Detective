@@ -7,6 +7,7 @@ import { Sidebar } from "./sidebar";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
 
   return (
     <div className="min-h-screen bg-background">
@@ -21,9 +22,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <Sidebar
         mobileOpen={mobileSidebarOpen}
         onClose={() => setMobileSidebarOpen(false)}
+        desktopOpen={desktopSidebarOpen}
+        onToggleDesktop={() => setDesktopSidebarOpen((open) => !open)}
       />
 
-      <div className="lg:pl-[320px]">
+      <div
+        className={`transition-[padding] duration-200 ease-out ${
+          desktopSidebarOpen ? "lg:pl-[320px]" : "lg:pl-0"
+        }`}
+      >
         <Header onOpenSidebar={() => setMobileSidebarOpen(true)} />
         <main
           id="main-content"

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getRepositoryGraph } from "../services/graph/graph.service.js";
 import {
   getLatestCompletedAnalysis,
   getRepositoryFileContent,
@@ -12,6 +13,7 @@ import {
 import {
   analysisHistoryQuerySchema,
   fileContentQuerySchema,
+  graphQuerySchema,
   importRepositorySchema,
   listFilesQuerySchema,
   listRepositoriesQuerySchema,
@@ -114,6 +116,19 @@ export async function getRepositoryFileContentHandler(
   res.status(200).json({ success: true, data: result });
 }
 
+
+
+
+
+// Handles the retrieval of the repository dependency graph for the selected
+// analysis. The graph is built from parsed file contents and cached by version.
+export async function getRepositoryGraphHandler(req: Request, res: Response): Promise<void> {
+  const { id } = repositoryIdParamsSchema.parse(req.params);
+  const query = graphQuerySchema.parse(req.query);
+  const result = await getRepositoryGraph(currentUserId(res), id, query);
+
+  res.status(200).json({ success: true, data: result });
+}
 
 
 

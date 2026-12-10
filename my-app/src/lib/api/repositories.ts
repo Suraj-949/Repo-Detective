@@ -6,6 +6,7 @@ import type {
   RepositoryFileEntry,
   RepositoryFilesMeta,
   RepositoryFilesResponse,
+  RepositoryGraphResponse,
   RepositoryOverview,
   RepositoryTreeResponse,
 } from "./types";
@@ -98,6 +99,30 @@ export async function getRepositoryFileContent(
       ...(analysisId ? { analysisId } : {}),
     },
     timeout: 60_000,
+  });
+
+  return response.data;
+}
+
+export interface GraphRequestOptions {
+  analysisId?: string;
+  includeTests?: boolean;
+}
+
+export async function getRepositoryGraph(
+  repositoryId: string,
+  options: GraphRequestOptions = {},
+): Promise<RepositoryGraphResponse> {
+  const response = await apiRequest<RepositoryGraphResponse>({
+    method: "GET",
+    url: `/api/repositories/${encodeURIComponent(repositoryId)}/graph`,
+    params: {
+      ...(options.analysisId ? { analysisId: options.analysisId } : {}),
+      includeTests: options.includeTests ?? true,
+    },
+    // The first request hydrates missing file contents from GitHub and parses
+    // every source file, so it can take noticeably longer than a plain read.
+    timeout: 120_000,
   });
 
   return response.data;

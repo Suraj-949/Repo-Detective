@@ -1,7 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { FolderGit2, Loader2, RefreshCw, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FolderGit2,
+  Loader2,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { GithubIcon } from "@/components/common/github-icon";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, toApiError } from "@/lib/api/client";
@@ -344,9 +351,16 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
 interface SidebarProps {
   mobileOpen: boolean;
   onClose: () => void;
+  desktopOpen: boolean;
+  onToggleDesktop: () => void;
 }
 
-export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
+export function Sidebar({
+  mobileOpen,
+  onClose,
+  desktopOpen,
+  onToggleDesktop,
+}: SidebarProps) {
   useEffect(() => {
     if (!mobileOpen) {
       return;
@@ -410,8 +424,42 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[320px] flex-col border-r border-border/80 bg-sidebar lg:flex">
-        <SidebarContent />
+      <aside
+        id="repository-sidebar"
+        aria-label="Repository sidebar"
+        className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-sidebar transition-[width] duration-200 ease-out lg:flex ${
+          desktopOpen ? "w-[320px] border-r border-border/80" : "w-0"
+        }`}
+      >
+        <div
+          className="h-full w-full overflow-hidden"
+          inert={!desktopOpen}
+          aria-hidden={!desktopOpen}
+        >
+          <div className="flex h-full w-[320px] shrink-0 flex-col">
+            <SidebarContent />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleDesktop}
+          aria-label={
+            desktopOpen ? "Collapse repository sidebar" : "Expand repository sidebar"
+          }
+          aria-expanded={desktopOpen}
+          aria-controls="repository-sidebar"
+          title={desktopOpen ? "Collapse sidebar" : "Expand sidebar"}
+          className={`absolute top-1/2 z-30 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-muted shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-colors hover:border-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none ${
+            desktopOpen ? "right-0 translate-x-1/2" : "left-0 translate-x-0"
+          }`}
+        >
+          {desktopOpen ? (
+            <ChevronLeft className="size-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+          )}
+        </button>
       </aside>
 
       {mobileOpen ? (

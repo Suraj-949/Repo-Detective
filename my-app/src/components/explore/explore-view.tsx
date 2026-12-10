@@ -1,7 +1,7 @@
 "use client";
 
 import { FolderGit2, KeyRound, Sparkles } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AiSettingsDialog } from "@/components/dashboard/ai-settings-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
@@ -45,10 +45,29 @@ export function ExploreView() {
   const treeQuery = useRepositoryTree(hydrated ? selectedRepositoryId : null);
   const aiSettingsQuery = useAiSettings(hydrated);
 
-  const [activeSection, setActiveSection] = useState<ExploreSection>("overview");
-  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  // Handoff from the Visualize graph. The graph sets `pendingFilePath` and then
+  // routes here, so this component mounts with the request already queued: read
+  // it during initialisation instead of synchronously setting state in an effect.
+  const [activeSection, setActiveSection] = useState<ExploreSection>(() =>
+    useRepositoryStore.getState().pendingFilePath ? "files" : "overview",
+  );
+  const [selectedFile, setSelectedFile] = useState<string | null>(
+    () => useRepositoryStore.getState().pendingFilePath,
+  );
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+
+  const pendingFilePath = useRepositoryStore((state) => state.pendingFilePath);
+  const setPendingFilePath = useRepositoryStore(
+    (state) => state.setPendingFilePath,
+  );
+
+  // Consume the one-shot handoff once it has been applied above.
+  useEffect(() => {
+    if (pendingFilePath) {
+      setPendingFilePath(null);
+    }
+  }, [pendingFilePath, setPendingFilePath]);
 
   const index = useMemo(
     () => buildRepositoryIndex(treeQuery.data?.tree ?? EMPTY_TREE),

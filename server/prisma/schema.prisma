@@ -69,6 +69,7 @@ model Repository {
   analyses  RepositoryAnalysis[]
   aiExplanations AiExplanation[]
   aiExplanationLocks AiExplanationLock[]
+  graphCaches RepositoryGraphCache[]
 
   @@unique([ownerUserId, githubId])
   @@unique([ownerUserId, fullName])
@@ -218,6 +219,7 @@ model RepositoryAnalysis {
 
   repository Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   files      RepositoryFile[]
+  graphCaches RepositoryGraphCache[]
 
   /// Supports "latest completed analysis for a repository" queries.
   @@index([repositoryId, status, analyzedAt])
@@ -299,4 +301,30 @@ model AiExplanationLock {
   @@unique([userId, repositoryId, cacheKey, version])
   @@index([expiresAt])
   @@map("ai_explanation_locks")
+}
+
+/// Versioned cache of the dependency graph extracted from one analysis run.
+/// The cache key covers the analysed snapshot, the repository commit, the
+/// parser version, the payload schema and the extraction options, so a new
+/// commit or a parser upgrade can never serve a stale graph.
+model RepositoryGraphCache {
+  id             String   @id @default(uuid()) @db.Uuid
+  repositoryId   String   @db.Uuid
+  analysisId     String   @db.Uuid
+  cacheKey       String
+  version        String
+  parserVersion  String
+  nodeCount      Int
+  edgeCount      Int
+  payload        Json
+  generatedAt    DateTime @default(now())
+  lastAccessedAt DateTime @default(now())
+
+  repository Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  analysis   RepositoryAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, cacheKey])
+  @@index([repositoryId, generatedAt])
+  @@index([analysisId])
+  @@map("repository_graph_caches")
 }

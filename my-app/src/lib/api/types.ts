@@ -341,3 +341,91 @@ export interface AiChatResult {
   cachedAt?: string | null;
   cacheStatus?: AiCacheStatus;
 }
+
+export type DependencyImportType = "static" | "dynamic" | "require" | "re-export";
+
+export interface RepositoryGraphNode {
+  id: string;
+  path: string;
+  name: string;
+  directory: string;
+  language: string | null;
+  size: number | null;
+  importCount: number;
+  outgoingCount: number;
+  exportedSymbols: number;
+  isTest: boolean;
+  isLikelyEntryPoint: boolean;
+  isPotentialOrphan: boolean;
+  contentAvailable: boolean;
+  parseError: string | null;
+}
+
+export interface RepositoryGraphEdgeImport {
+  specifier: string;
+  line: number;
+  importType: DependencyImportType;
+  symbols: string[];
+  isTypeOnly: boolean;
+}
+
+export interface RepositoryGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  imports: RepositoryGraphEdgeImport[];
+  isTypeOnly: boolean;
+  importTypes: DependencyImportType[];
+}
+
+export interface RepositoryGraphParseFailure {
+  path: string;
+  message: string;
+}
+
+export interface RepositoryGraphUnresolvedImport {
+  path: string;
+  specifier: string;
+  line: number;
+  reason: "unresolved" | "outside-root" | "excluded";
+}
+
+export interface RepositoryGraphStats {
+  files: number;
+  dependencies: number;
+  folders: number;
+  entryPoints: number;
+  potentialOrphans: number;
+  cycleCount: number;
+  circularDependencies: string[][];
+  mostImported: Array<{ path: string; incoming: number }>;
+  highestOutgoing: Array<{ path: string; outgoing: number }>;
+  typeOnlyDependencies: number;
+  filesWithoutContent: number;
+  parseFailures: RepositoryGraphParseFailure[];
+  unresolvedInternalImports: RepositoryGraphUnresolvedImport[];
+}
+
+export interface RepositoryGraphResponse {
+  nodes: RepositoryGraphNode[];
+  edges: RepositoryGraphEdge[];
+  stats: RepositoryGraphStats;
+  repository: {
+    id: string;
+    fullName: string;
+    branch: string;
+    defaultBranch: string | null;
+    lastCommitSha: string | null;
+    lastCommitAt: string | null;
+  };
+  analysisId: string;
+  analyzedAt: string | null;
+  version: string;
+  parserVersion: string;
+  schemaVersion: string;
+  options: { includeTests: boolean };
+  cacheStatus: "hit" | "generated";
+  generatedAt: string;
+  truncated: boolean;
+  skippedFiles: number;
+}

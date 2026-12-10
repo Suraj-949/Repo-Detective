@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #191a1c;
-  --background-sidebar: #141517;
-  --surface: #242528;
-  --border: #34363a;
-  --foreground: #f6f6f7;
-  --muted: #b4b4b8;
-  --accent: #1d6b45;
+  --background: #0b0c0d;
+  --background-sidebar: #070809;
+  --surface: #151619;
+  --border: #27292d;
+  --foreground: #f7f7f8;
+  --muted: #a4a5aa;
+  --accent: #1f7a4e;
   --accent-foreground: #f6f8f6;
-  --accent-soft: #d0d0d4;
+  --accent-soft: #cdced2;
 }
 
 @theme inline {
@@ -43,7 +43,7 @@ body {
 
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: #3b3d41 transparent;
+  scrollbar-color: #2e3034 transparent;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -52,7 +52,7 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #3b3d41;
+  background: #2e3034;
   border-radius: 9999px;
 }
 

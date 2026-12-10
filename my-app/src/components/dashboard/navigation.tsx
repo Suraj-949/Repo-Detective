@@ -23,7 +23,7 @@ export function Navigation({ className = "" }: { className?: string }) {
 
   return (
     <nav aria-label="Primary navigation" className={className}>
-      <ul className="flex items-center gap-1.5">
+      <ul className="flex items-center justify-center gap-1">
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
@@ -33,10 +33,10 @@ export function Navigation({ className = "" }: { className?: string }) {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none ${
+                className={`relative inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none ${
                   active
-                    ? "bg-accent/25 text-foreground"
-                    : "text-muted hover:text-foreground"
+                    ? "text-foreground after:absolute after:inset-x-3.5 after:bottom-1 after:h-[2px] after:rounded-full after:bg-foreground"
+                    : "text-muted hover:bg-white/[0.06] hover:text-foreground"
                 }`}
               >
                 <Icon className="size-4" aria-hidden="true" />

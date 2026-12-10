@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { FolderGit2, Loader2, RefreshCw, ScanSearch, X } from "lucide-react";
+import { FolderGit2, Loader2, RefreshCw, X } from "lucide-react";
 import { GithubIcon } from "@/components/common/github-icon";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, toApiError } from "@/lib/api/client";
@@ -124,17 +124,8 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
 
   return (
     <>
-      <div className="flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-border/80 px-5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-accent bg-accent">
-            <ScanSearch className="size-4 text-accent-foreground" aria-hidden="true" />
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-foreground">
-            Repo Detective
-          </span>
-        </div>
-
-        {showCloseButton ? (
+      {showCloseButton ? (
+        <div className="flex shrink-0 items-center justify-end px-4 pt-4">
           <button
             type="button"
             onClick={onClose}
@@ -143,20 +134,18 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
           >
             <X className="size-4" aria-hidden="true" />
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      <div className="shrink-0 px-4 pt-4">
+      <div className={`shrink-0 px-4 ${showCloseButton ? "pt-2" : "pt-5"}`}>
         <AnalyzeForm onImported={onClose} />
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-3 pt-5">
         <div>
-          <h2 className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
-            <span className="text-accent-soft/60">{"// "}</span>GitHub Repositories
-          </h2>
+          <h2 className="text-sm font-semibold text-foreground">GitHub Repositories</h2>
           {canListRepositories && repositories.length > 0 ? (
-            <p className="mt-1 font-mono text-[10px] text-muted">
+            <p className="mt-1 text-xs text-muted">
               {repositories.length} shown
             </p>
           ) : null}
@@ -178,7 +167,7 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-2">
         {authStatus === "loading" || githubApp.isLoading ? (
-          <div className="flex items-center gap-2 px-5 py-4 font-mono text-[11px] text-muted">
+          <div className="flex items-center gap-2 px-5 py-4 text-sm text-muted">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             Checking GitHub access…
           </div>
@@ -283,7 +272,7 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
             />
             {importError ? (
               <p
-                className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[10px] leading-5 text-red-300"
+                className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs leading-5 text-red-300"
                 role="alert"
               >
                 {importError}
@@ -291,14 +280,14 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
             ) : null}
             {githubFlowError ? (
               <p
-                className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[10px] leading-5 text-red-300"
+                className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs leading-5 text-red-300"
                 role="alert"
               >
                 {githubFlowError}
               </p>
             ) : null}
             {importingRepository ? (
-              <p className="mx-2 mt-2 flex items-center gap-2 border border-border px-3 py-2 font-mono text-[10px] text-muted">
+              <p className="mx-2 mt-2 flex items-center gap-2 border border-border px-3 py-2 text-xs text-muted">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 Analyzing {importingRepository}…
               </p>
@@ -315,7 +304,7 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
         )}
         {githubFlowError && !githubApp.data?.connected ? (
           <p
-            className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[10px] leading-5 text-red-300"
+            className="mx-2 mt-2 border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs leading-5 text-red-300"
             role="alert"
           >
             {githubFlowError}
@@ -325,11 +314,11 @@ function SidebarContent({ onClose, showCloseButton = false }: SidebarContentProp
 
       <div className="shrink-0 border-t border-border/80 px-5 py-3.5">
         <div className="flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="inline-flex items-center gap-2 font-mono text-[10px]">
+          <span className="inline-flex items-center gap-2 text-xs">
             <GithubIcon className="size-3.5" />
             GitHub App access
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px]">
+          <span className="inline-flex items-center gap-1.5 text-xs">
             <span
               className={`size-1.5 rounded-full ${
                 health.isLoading

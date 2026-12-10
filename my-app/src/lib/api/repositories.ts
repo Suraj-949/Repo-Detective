@@ -2,6 +2,10 @@ import { apiRequest } from "./client";
 import type {
   HealthStatus,
   ImportRepositoryResult,
+  RepositoryFileContent,
+  RepositoryFileEntry,
+  RepositoryFilesMeta,
+  RepositoryFilesResponse,
   RepositoryOverview,
   RepositoryTreeResponse,
 } from "./types";
@@ -40,6 +44,60 @@ export async function getRepositoryTree(
       ...(options.analysisId ? { analysisId: options.analysisId } : {}),
       ...(options.maxDepth ? { maxDepth: options.maxDepth } : {}),
     },
+  });
+
+  return response.data;
+}
+
+export interface ListRepositoryFilesOptions {
+  analysisId?: string;
+  type?: "FILE" | "DIRECTORY";
+  extension?: string;
+  language?: string;
+  search?: string;
+  directory?: string;
+  page?: number;
+  limit?: number;
+}
+
+export async function listRepositoryFiles(
+  repositoryId: string,
+  options: ListRepositoryFilesOptions = {},
+): Promise<RepositoryFilesResponse> {
+  const response = await apiRequest<RepositoryFileEntry[]>({
+    method: "GET",
+    url: `/api/repositories/${encodeURIComponent(repositoryId)}/files`,
+    params: {
+      ...(options.analysisId ? { analysisId: options.analysisId } : {}),
+      ...(options.type ? { type: options.type } : {}),
+      ...(options.extension ? { extension: options.extension } : {}),
+      ...(options.language ? { language: options.language } : {}),
+      ...(options.search ? { search: options.search } : {}),
+      ...(options.directory ? { directory: options.directory } : {}),
+      ...(options.page ? { page: options.page } : {}),
+      ...(options.limit ? { limit: options.limit } : {}),
+    },
+  });
+
+  return {
+    files: response.data,
+    meta: response.meta as RepositoryFilesMeta,
+  };
+}
+
+export async function getRepositoryFileContent(
+  repositoryId: string,
+  path: string,
+  analysisId?: string,
+): Promise<RepositoryFileContent> {
+  const response = await apiRequest<RepositoryFileContent>({
+    method: "GET",
+    url: `/api/repositories/${encodeURIComponent(repositoryId)}/files/content`,
+    params: {
+      path,
+      ...(analysisId ? { analysisId } : {}),
+    },
+    timeout: 60_000,
   });
 
   return response.data;

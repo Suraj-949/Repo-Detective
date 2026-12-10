@@ -36,18 +36,18 @@ export function RepositoryItem({
         />
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate font-mono text-[13px] font-medium ${
+            className={`block truncate text-sm font-medium ${
               selected ? "text-foreground" : "text-foreground"
             }`}
           >
             {repository.name}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-muted">
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
             <span className="truncate">{repository.fullName}</span>
             <span aria-hidden="true">·</span>
             <span className="shrink-0">{formatRelativeTime(repository.updatedAt)}</span>
           </span>
-          <span className="mt-1 block font-mono text-[10px] tracking-wide text-muted/80">
+          <span className="mt-1 block text-xs text-muted/80">
             {repository.visibility.toLowerCase()} repository
             <span aria-hidden="true"> · </span>
             <span className={repository.repositoryId ? "text-accent-soft/80" : ""}>

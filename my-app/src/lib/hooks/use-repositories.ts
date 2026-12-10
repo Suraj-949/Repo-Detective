@@ -9,9 +9,12 @@ import {
 import { useMemo } from "react";
 import {
   getHealth,
+  getRepositoryFileContent,
   getRepositoryOverview,
   getRepositoryTree,
   importRepository,
+  listRepositoryFiles,
+  type ListRepositoryFilesOptions,
 } from "@/lib/api/repositories";
 import { getGithubAppConnectionStatus, listGithubRepositories } from "@/lib/api/github";
 import type { GithubAccessibleRepository } from "@/lib/api/types";
@@ -89,6 +92,51 @@ export function useRepositoryTree(repositoryId: string | null) {
     queryKey: repositoryKeys.tree(repositoryId ?? "none"),
     queryFn: () => getRepositoryTree(repositoryId as string),
     enabled: Boolean(repositoryId),
+  });
+}
+
+export function useRepositoryFiles(
+  repositoryId: string | null,
+  options: ListRepositoryFilesOptions = {},
+) {
+  return useQuery({
+    queryKey: [
+      "repository",
+      repositoryId ?? "none",
+      "files",
+      options.analysisId ?? "latest",
+      options.type ?? "all",
+      options.extension ?? "all",
+      options.language ?? "all",
+      options.search ?? "",
+      options.directory ?? "",
+      options.page ?? 1,
+      options.limit ?? 50,
+    ] as const,
+    queryFn: () => listRepositoryFiles(repositoryId as string, options),
+    enabled: Boolean(repositoryId),
+    staleTime: 30_000,
+  });
+}
+
+export function useRepositoryFileContent(
+  repositoryId: string | null,
+  path: string | null,
+  analysisId?: string,
+) {
+  return useQuery({
+    queryKey: [
+      "repository",
+      repositoryId ?? "none",
+      "file-content",
+      analysisId ?? "latest",
+      path ?? "none",
+    ] as const,
+    queryFn: () =>
+      getRepositoryFileContent(repositoryId as string, path as string, analysisId),
+    enabled: Boolean(repositoryId && path),
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 }
 

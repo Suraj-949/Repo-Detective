@@ -27,6 +27,15 @@ export const aiChatSchema = z
       .min(1)
       .max(20),
     repositoryId: z.uuid("repositoryId must be a UUID.").optional(),
+    /**
+     * Optional source files the server may attach to the repository context.
+     * Contents are read server-side, sensitive files are excluded, and the
+     * total context is bounded by the AI context limits.
+     */
+    filePaths: z
+      .array(z.string().trim().min(1).max(1024))
+      .max(5, "At most 5 files can be attached to one AI request.")
+      .optional(),
     model: z.string().trim().min(1).max(200).optional(),
     temperature: z.number().min(0).max(2).optional(),
     maxTokens: z.number().int().min(64).max(8_192).optional(),

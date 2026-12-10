@@ -98,7 +98,7 @@ export function UserProfileMenu() {
     return (
       <Link
         href="/login"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface/60 px-4 text-xs font-medium text-foreground transition-colors hover:border-white/20 hover:bg-surface focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface/60 px-4 text-xs font-medium text-foreground transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-surface active:translate-y-0 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
       >
         <GithubIcon className="size-3.5" />
         Sign in
@@ -117,7 +117,7 @@ export function UserProfileMenu() {
         aria-expanded={open}
         aria-haspopup="menu"
         disabled={status === "loading"}
-        className="group flex items-center gap-2.5 rounded-full border border-white/[0.09] bg-surface/50 py-1 pr-2.5 pl-1 text-sm text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-accent/40 hover:bg-surface focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70"
+        className="group flex items-center gap-2.5 rounded-full border border-white/[0.09] bg-background/60 py-1 pr-2.5 pl-1 text-sm text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-surface active:translate-y-0 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70"
       >
         <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full border border-accent/30 bg-background">
           {avatarBackground ? (

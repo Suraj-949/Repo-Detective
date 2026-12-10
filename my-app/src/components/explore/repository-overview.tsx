@@ -34,13 +34,13 @@ function Stat({
   icon: typeof Star;
 }) {
   return (
-    <div className="bg-surface/80 p-4">
-      <p className="flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase">
+    <div className="bg-surface/75 p-4">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
         <Icon className="size-3.5" aria-hidden="true" />
         {label}
       </p>
       <p
-        className="mt-1.5 font-mono text-sm font-medium text-foreground"
+        className="mt-1.5 text-base font-semibold tracking-tight text-foreground tabular-nums"
         title={title}
       >
         {value}
@@ -70,7 +70,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
               <div className="flex items-center gap-2">
                 <h2
                   id="repository-overview-heading"
-                  className="truncate font-mono text-lg font-semibold tracking-tight text-foreground"
+                  className="truncate text-lg font-semibold tracking-tight text-foreground"
                 >
                   {overview.name}
                 </h2>
@@ -84,7 +84,7 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
                   <ExternalLink className="size-4" aria-hidden="true" />
                 </a>
               </div>
-              <p className="mt-0.5 truncate font-mono text-[11px] text-accent-soft/70">
+              <p className="mt-0.5 truncate font-mono text-xs text-muted">
                 {overview.fullName}
               </p>
             </div>
@@ -92,11 +92,11 @@ export function RepositoryOverview({ overview }: RepositoryOverviewProps) {
           <StatusBadge status={overview.latestAnalysisStatus} />
         </div>
 
-        <p className="mt-3 font-mono text-[12px] leading-6 tracking-[0.01em] text-muted">
+        <p className="mt-3 text-sm leading-relaxed text-muted">
           {overview.description ?? "No description provided."}
         </p>
 
-        <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-muted">
+        <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted">
           <div className="flex items-center gap-1.5">
             <dt className="sr-only">Owner</dt>
             <dd>Owner: {overview.owner}</dd>

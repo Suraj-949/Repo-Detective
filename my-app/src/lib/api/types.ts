@@ -189,6 +189,50 @@ export interface RepositoryTreeResponse {
   };
 }
 
+export interface RepositoryFileEntry {
+  id: string;
+  path: string;
+  name: string;
+  extension: string | null;
+  type: "FILE" | "DIRECTORY";
+  size: number | null;
+  language: string | null;
+  isBinary: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RepositoryFilesMeta extends PaginationMeta {
+  repository: {
+    id: string;
+    name: string;
+    fullName: string;
+  };
+  analysisId: string;
+}
+
+export interface RepositoryFilesResponse {
+  files: RepositoryFileEntry[];
+  meta: RepositoryFilesMeta;
+}
+
+export interface RepositoryFileContent {
+  file: {
+    id: string;
+    path: string;
+    name: string;
+    extension: string | null;
+    type: string;
+    size: number | null;
+    language: string | null;
+    isBinary: boolean;
+    updatedAt: string;
+  };
+  content: string;
+  encoding: string;
+  source: "database" | "github";
+}
+
 export interface ImportRepositoryResult {
   repository: {
     id: string;
@@ -263,6 +307,7 @@ export interface AiChatMessage {
 export interface AiChatRequest {
   messages: AiChatMessage[];
   repositoryId?: string;
+  filePaths?: string[];
   model?: string;
   temperature?: number;
   maxTokens?: number;

@@ -398,24 +398,8 @@ The inspected frontend has these AI-backed Code Explorer experiences:
                           database, auth, and     
                           response                
 
-  Intelligence            Find files relevant to  `intelligence-panel.tsx`
-                          a requested change      
-
-  Intelligence            Investigate a reported  `intelligence-panel.tsx`
-                          bug and likely failure  
-                          path                    
-
   Onboarding              Guided learning path    `onboarding-panel.tsx` →
                                                   `AiTaskCard`
-
-  Onboarding              Contribution guide      `onboarding-panel.tsx` →
-                                                  `AiTaskCard`
-
-  Onboarding              Repository-specific     `onboarding-panel.tsx` →
-                          coding challenges       `AiTaskCard`
-
-  Onboarding              Interview questions and `onboarding-panel.tsx` →
-                          model answers           `AiTaskCard`
 
   Onboarding              Knowledge check         `onboarding-panel.tsx` →
                                                   `AiTaskCard`
@@ -634,16 +618,13 @@ important claims against source code.
 
   `my-app/src/components/explore/file-explorer.tsx`          File summary/walkthrough/functions/ask modes.
 
-  `my-app/src/components/explore/intelligence-panel.tsx`     Change and bug prompts.
-
   `my-app/src/components/explore/tracing-panel.tsx`          Feature trace prompt.
 
   `my-app/src/components/explore/folder-explorer.tsx`        Folder explanation prompt.
 
   `my-app/src/components/explore/architecture-panel.tsx`     Architecture explanation task card.
 
-  `my-app/src/components/explore/onboarding-panel.tsx`       Learning/contribution/challenges/interview/knowledge/glossary/pattern
-                                                             tasks.
+  `my-app/src/components/explore/onboarding-panel.tsx`       Learning path, knowledge check, glossary and pattern tasks.
 
   `my-app/src/components/explore/explore-view.tsx`           Overview summary and Code Explorer integration.
   ----------------------------------------------------------------------------------------------------------------------------------

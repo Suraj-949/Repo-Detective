@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BrainCircuit,
   FileCode2,
   FolderTree,
   GraduationCap,
@@ -17,7 +16,6 @@ export type ExploreSection =
   | "architecture"
   | "files"
   | "tracing"
-  | "intelligence"
   | "onboarding";
 
 interface SectionDefinition {
@@ -65,17 +63,10 @@ export const EXPLORE_SECTIONS: SectionDefinition[] = [
     icon: Waypoints,
   },
   {
-    id: "intelligence",
-    label: "Code Intelligence",
-    shortLabel: "Intelligence",
-    description: "Find where to change code, assess impact, and surface risk signals.",
-    icon: BrainCircuit,
-  },
-  {
     id: "onboarding",
     label: "Learning & Onboarding",
     shortLabel: "Onboarding",
-    description: "Follow a learning path, glossary, challenges, and contribution guide.",
+    description: "Follow a learning path, repository glossary, and beginner guidance.",
     icon: GraduationCap,
   },
 ];

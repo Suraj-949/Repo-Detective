@@ -7,23 +7,18 @@ import {
   FileWarning,
   Loader2,
   Sparkles,
-  Waypoints,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toApiError } from "@/lib/api/client";
-import { getRepositoryFileContent } from "@/lib/api/repositories";
 import type { AiChatResult } from "@/lib/api/types";
 import { useAiChat, useAiSettings } from "@/lib/hooks/use-ai";
 import { useRepositoryFileContent } from "@/lib/hooks/use-repositories";
 import {
   analyzeFileContent,
   buildFileUrl,
-  dirname,
-  extractImportSources,
   findEntryPoints,
   isSourceFile,
   resolveRelativeImport,
-  shortPath,
   type RepositoryIndex,
 } from "@/lib/explore/analysis";
 import { buildFileCacheKey } from "@/lib/explore/cache-key";
@@ -33,7 +28,6 @@ import { CodeView } from "./code-view";
 import { FilePicker } from "./file-picker";
 import {
   badgeClass,
-  evidenceNoteClass,
   panelClass,
   primaryButtonClass,
   sectionHeadingClass,
@@ -52,13 +46,6 @@ interface FileExplorerProps {
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
   onOpenAiSettings?: () => void;
-}
-
-interface DependantsResult {
-  target: string;
-  scanned: number;
-  totalCandidates: number;
-  importers: string[];
 }
 
 const MODES: Array<{ id: ExplanationMode; label: string }> = [
@@ -193,9 +180,6 @@ export function FileExplorer({
   const [walkthroughSection, setWalkthroughSection] = useState(0);
   const [showAllLines, setShowAllLines] = useState(false);
   const [highlightLine, setHighlightLine] = useState<number | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
-  const [dependants, setDependants] = useState<DependantsResult | null>(null);
 
   const contentQuery = useRepositoryFileContent(repositoryId, selectedPath);
   const settingsQuery = useAiSettings(true);
@@ -236,8 +220,6 @@ export function FileExplorer({
     setFunctionName("");
     setQuestion("");
     setWalkthroughSection(0);
-    setDependants(null);
-    setScanError(null);
     setMode("summary");
   }, [selectedPath]);
 
@@ -386,91 +368,6 @@ export function FileExplorer({
       localPath: resolveLocalImport(selectedPath, entry.source, index),
     }));
   }, [index, insight, selectedPath]);
-
-  async function scanDependants() {
-    if (!selectedPath || scanning || !contentQuery.data) {
-      return;
-    }
-
-    const target = selectedPath;
-    const targetDirectory = dirname(target);
-    const targetWithoutExtension = target.replace(/\.[^./]+$/, "");
-    const candidates = index.files
-      .filter(
-        (file) =>
-          isSourceFile(file) &&
-          !file.isBinary &&
-          file.path !== target &&
-          !/(^|\/)(?:node_modules|vendor|dist|build)\//i.test(file.path),
-      )
-      .sort((left, right) => {
-        const leftDirectory = dirname(left.path);
-        const rightDirectory = dirname(right.path);
-        const leftScore =
-          leftDirectory === targetDirectory
-            ? 0
-            : leftDirectory.startsWith(targetDirectory)
-              ? 1
-              : leftDirectory.length > 0
-                ? 2
-                : 3;
-        const rightScore =
-          rightDirectory === targetDirectory
-            ? 0
-            : rightDirectory.startsWith(targetDirectory)
-              ? 1
-              : rightDirectory.length > 0
-                ? 2
-                : 3;
-        return leftScore - rightScore || left.path.localeCompare(right.path);
-      });
-
-    const totalCandidates = candidates.length;
-    const queue = candidates.slice(0, 24);
-    const importers = new Set<string>();
-    let scanned = 0;
-
-    setScanning(true);
-    setScanError(null);
-    setDependants(null);
-
-    async function worker() {
-      while (queue.length > 0) {
-        const candidate = queue.shift();
-        if (!candidate) {
-          return;
-        }
-
-        try {
-          const result = await getRepositoryFileContent(repositoryId, candidate.path);
-          scanned += 1;
-          const sources = extractImportSources(result.content);
-          const importsTarget = sources.some((source) => {
-            const resolved = resolveRelativeImport(candidate.path, source);
-            return (
-              resolved.includes(target) ||
-              (source.startsWith(".") && source.includes(targetWithoutExtension))
-            );
-          });
-
-          if (importsTarget || result.content.includes(target)) {
-            importers.add(candidate.path);
-          }
-        } catch {
-          // A single unreadable file must not abort the impact scan.
-        }
-      }
-    }
-
-    await Promise.all(Array.from({ length: 4 }, () => worker()));
-    setScanning(false);
-    setDependants({
-      target,
-      scanned,
-      totalCandidates,
-      importers: Array.from(importers).sort(),
-    });
-  }
 
   function jumpToLine(line: number) {
     if (line > INITIAL_VISIBLE_LINES) {
@@ -860,97 +757,6 @@ export function FileExplorer({
                   </div>
                 </section>
 
-                <section className={`${panelClass} p-5`}>
-                  <h4 className={sectionHeadingClass}>Risk signals</h4>
-                  {insight.risks.length === 0 ? (
-                    <p className="mt-2 text-xs text-muted">
-                      No structural risk signals detected in this file.
-                    </p>
-                  ) : (
-                    <ul className="mt-2.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted">
-                      {insight.risks.map((risk) => (
-                        <li key={risk}>{risk}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {insight.todos.length > 0 ? (
-                    <div className="mt-3.5">
-                      <p className="text-xs font-medium text-muted">
-                        TODO / FIXME
-                      </p>
-                      <ul className="mt-1.5 space-y-1">
-                        {insight.todos.slice(0, 10).map((todo) => (
-                          <li key={`${todo.label}-${todo.line}`}>
-                            <button
-                              type="button"
-                              onClick={() => jumpToLine(todo.line)}
-                              className="text-left font-mono text-xs text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-                            >
-                              L{todo.line} · {todo.label} · {todo.text || "no detail"}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                  <p className={`mt-3 ${evidenceNoteClass}`}>
-                    Heuristic checks only. They do not prove the file is unsafe.
-                  </p>
-                </section>
-
-                <section className={`${panelClass} p-5`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className={sectionHeadingClass}>Change impact</h4>
-                    <button
-                      type="button"
-                      onClick={() => void scanDependants()}
-                      disabled={scanning || !contentQuery.data || Boolean(binary)}
-                      className={secondaryButtonClass}
-                    >
-                      <Waypoints className="size-3.5" aria-hidden="true" />
-                      {scanning ? "Scanning…" : "Find likely dependants"}
-                    </button>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted">
-                    Scans up to 24 nearby source files for imports or references to this file. This
-                    is a bounded heuristic, not a complete call graph.
-                  </p>
-
-                  {scanError ? (
-                    <p className="mt-2.5 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-300">
-                      {scanError}
-                    </p>
-                  ) : null}
-
-                  {dependants ? (
-                    <div className="mt-3 space-y-2">
-                      <p className="text-xs text-muted">
-                        Scanned {dependants.scanned} of {dependants.totalCandidates} candidate
-                        source files.
-                      </p>
-                      {dependants.importers.length === 0 ? (
-                        <p className="text-xs text-muted">
-                          No direct dependants were found in the scanned set. Widen the scan by
-                          inspecting the relevant folders manually.
-                        </p>
-                      ) : (
-                        <ul className="space-y-1">
-                          {dependants.importers.map((path) => (
-                            <li key={path}>
-                              <button
-                                type="button"
-                                onClick={() => onSelectPath(path)}
-                                className="w-full truncate rounded-md border border-border/80 bg-background/80 px-2.5 py-1.5 text-left font-mono text-xs text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-                              >
-                                {shortPath(path, 72)}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ) : null}
-                </section>
               </div>
             ) : null}
           </>

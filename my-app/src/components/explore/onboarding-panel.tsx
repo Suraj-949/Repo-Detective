@@ -8,7 +8,6 @@ import {
   MessageSquareText,
   Route,
   Sparkles,
-  Wrench,
 } from "lucide-react";
 import { useMemo } from "react";
 import type { RepositoryOverview } from "@/lib/api/types";
@@ -16,7 +15,6 @@ import {
   findConfigFiles,
   findEntryPoints,
   getImportantFolders,
-  getHealthSignals,
   isTestFile,
   type RepositoryIndex,
 } from "@/lib/explore/analysis";
@@ -34,7 +32,6 @@ interface OnboardingPanelProps {
   index: RepositoryIndex;
   overview: RepositoryOverview;
   onOpenFile: (path: string) => void;
-  onOpenFolder: (path: string) => void;
   onOpenAiSettings?: () => void;
 }
 
@@ -53,7 +50,6 @@ export function OnboardingPanel({
   index,
   overview,
   onOpenFile,
-  onOpenFolder,
   onOpenAiSettings,
 }: OnboardingPanelProps) {
   const entryPoints = useMemo(() => findEntryPoints(index, 3), [index]);
@@ -62,10 +58,6 @@ export function OnboardingPanel({
   const tests = useMemo(
     () => index.files.filter((file) => isTestFile(file.path)).slice(0, 4),
     [index.files],
-  );
-  const healthSignals = useMemo(
-    () => getHealthSignals(index, overview.frameworkInfo),
-    [index, overview.frameworkInfo],
   );
 
   const routeFiles = useMemo(
@@ -174,25 +166,6 @@ export function OnboardingPanel({
     return steps;
   }, [configFiles, dataFiles, entryPoints, index.folders.length, routeFiles, serviceFiles, tests]);
 
-  const contributionGuide = useMemo(() => {
-    const manifest = configFiles.find((file) => /package\.json$/i.test(file.path));
-    const envFile = configFiles.find((file) => /\.env/i.test(file.path));
-    const container = configFiles.find((file) => /Dockerfile|docker-compose/i.test(file.path));
-    const ci = configFiles.find((file) => /\.github\/workflows\//i.test(file.path));
-
-    return {
-      setup: unique([manifest?.path, envFile?.path, container?.path]),
-      modules: importantFolders.slice(0, 5),
-      workflow: unique([
-        ci?.path,
-        tests[0]?.path,
-        configFiles.find((file) => /(?:Makefile|pyproject|go\.mod|Cargo\.toml)/i.test(file.path))
-          ?.path,
-      ]),
-      starter: tests.length > 0 ? tests.slice(0, 2).map((file) => file.path) : [],
-    };
-  }, [configFiles, importantFolders, tests]);
-
   const languageNames = useMemo(
     () => overview.languages.slice(0, 6).map((language) => language.language),
     [overview.languages],
@@ -239,61 +212,6 @@ export function OnboardingPanel({
       `Important folders: ${importantFolders.map((folder) => folder.path).join(", ") || "none"}`,
     ].join("\n");
   }, [importantFolders, languageNames, learningPath, overview.fullName, overview.primaryLanguage]);
-
-  const contributionPrompt = useMemo(() => {
-    return [
-      "Write a contribution guide for a developer making their first change in this repository.",
-      "Ground every instruction in the deterministic evidence below and the attached files.",
-      "Do not invent scripts, commands, or file names. If setup commands are not attached,",
-      "say that the manifest must be read instead of guessing.",
-      "",
-      `Repository: ${overview.fullName}`,
-      `Setup evidence: ${contributionGuide.setup.join(", ") || "none"}`,
-      `Important modules: ${
-        contributionGuide.modules.map((folder) => folder.path).join(", ") || "none"
-      }`,
-      `Workflow evidence: ${contributionGuide.workflow.join(", ") || "none"}`,
-      `Starter areas: ${contributionGuide.starter.join(", ") || "not established"}`,
-      `Health signals: ${healthSignals
-        .map((signal) => `${signal.label}=${signal.status}`)
-        .join(", ")}`,
-      "",
-      "Cover setup, important modules, contribution workflow, and safe starter areas.",
-    ].join("\n");
-  }, [contributionGuide, healthSignals, overview.fullName]);
-
-  const challengesPrompt = useMemo(() => {
-    return [
-      "Create three repository-specific coding challenges for a newcomer.",
-      "Each challenge must reference real files or folders listed below and explain the learning goal.",
-      "Order them from easier to harder. Do not invent features that the repository may not have.",
-      "If there is not enough evidence for a challenge, say so instead of fabricating one.",
-      "",
-      `Repository: ${overview.fullName}`,
-      `Detected patterns: ${categoryNames.join(", ") || "not established"}`,
-      `Important folders: ${importantFolders.map((folder) => folder.path).join(", ") || "none"}`,
-      `Test files: ${tests.map((file) => file.path).join(", ") || "none"}`,
-      `Route files: ${routeFiles.map((file) => file.path).join(", ") || "none"}`,
-    ].join("\n");
-  }, [categoryNames, importantFolders, overview.fullName, routeFiles, tests]);
-
-  const interviewPrompt = useMemo(() => {
-    return [
-      "Generate project-based interview questions and model answers for this repository.",
-      "Questions must be answerable from the repository structure and attached source files.",
-      "For each question include a concise answer and the evidence path. Label inferences clearly.",
-      "Do not ask about code you cannot see.",
-      "",
-      `Repository: ${overview.fullName}`,
-      `Detected technologies: ${
-        overview.technologies
-          .slice(0, 10)
-          .map((technology) => `${technology.name} (${technology.category})`)
-          .join(", ") || "unknown"
-      }`,
-      `Important folders: ${importantFolders.map((folder) => folder.path).join(", ") || "none"}`,
-    ].join("\n");
-  }, [importantFolders, overview.fullName, overview.technologies]);
 
   const glossaryPrompt = useMemo(() => {
     return [
@@ -399,159 +317,49 @@ export function OnboardingPanel({
         </p>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <section className={`${panelClass} p-5 sm:p-6`}>
-          <div className="flex items-center gap-2">
-            <Wrench className="size-4 text-muted" aria-hidden="true" />
-            <h3 className={sectionHeadingClass}>Contribution guide</h3>
-          </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Setup, modules, and workflow evidence found in the repository. Commands are not guessed
-            here — open the manifest and CI files to read the real scripts.
-          </p>
+      <section className={`${panelClass} p-5 sm:p-6`}>
+        <div className="flex items-center gap-2">
+          <GraduationCap className="size-4 text-muted" aria-hidden="true" />
+          <h3 className={sectionHeadingClass}>Beginner mode</h3>
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">
+          Every explanation in the File Explorer has a Beginner explanation mode. Open a file and
+          choose it to get plain-language, line-referenced explanations.
+        </p>
+        <div className="mt-3.5 flex flex-wrap gap-2">
+          {entryPoints.slice(0, 3).map((entry) => (
+            <button
+              key={entry.path}
+              type="button"
+              onClick={() => onOpenFile(entry.path)}
+              className={`${subtleButtonClass} font-mono`}
+            >
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              <span className="truncate">{entry.path}</span>
+            </button>
+          ))}
+          {entryPoints.length === 0 ? (
+            <p className="text-xs text-muted">
+              No entry-point files were detected. Browse the File Explorer to pick a file.
+            </p>
+          ) : null}
+        </div>
 
-          <div className="mt-4 space-y-3.5">
-            <div>
-              <h4 className="text-xs font-semibold text-muted">Setup</h4>
-              {contributionGuide.setup.length === 0 ? (
-                <p className="mt-1 text-xs text-muted">
-                  No manifest, environment example, or container file was detected.
-                </p>
-              ) : (
-                <ul className="mt-1.5 space-y-1">
-                  {contributionGuide.setup.map((path) => (
-                    <li key={path}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFile(path)}
-                        className="w-full truncate rounded-md border border-border/80 bg-background/80 px-2.5 py-1.5 text-left font-mono text-xs text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-                      >
-                        {path}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div>
-              <h4 className="text-xs font-semibold text-muted">
-                Important modules
-              </h4>
-              {contributionGuide.modules.length === 0 ? (
-                <p className="mt-1 text-xs text-muted">No important folders inferred.</p>
-              ) : (
-                <ul className="mt-1.5 space-y-1">
-                  {contributionGuide.modules.map((folder) => (
-                    <li key={folder.path}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFolder(folder.path)}
-                        className="w-full truncate rounded-md border border-border/80 bg-background/80 px-2.5 py-1.5 text-left font-mono text-xs text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-                      >
-                        {folder.path}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div>
-              <h4 className="text-xs font-semibold text-muted">
-                Workflow & verification
-              </h4>
-              {contributionGuide.workflow.length === 0 ? (
-                <p className="mt-1 text-xs text-muted">
-                  No CI, test, or build workflow file was detected.
-                </p>
-              ) : (
-                <ul className="mt-1.5 space-y-1">
-                  {contributionGuide.workflow.map((path) => (
-                    <li key={path}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFile(path)}
-                        className="w-full truncate rounded-md border border-border/80 bg-background/80 px-2.5 py-1.5 text-left font-mono text-xs text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-                      >
-                        {path}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {contributionGuide.starter.length > 0 ? (
-              <div>
-                <h4 className="text-xs font-semibold text-muted">
-                  Likely starter areas
-                </h4>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {contributionGuide.starter.map((path) => (
-                    <button
-                      key={path}
-                      type="button"
-                      onClick={() => onOpenFile(path)}
-                      className={`${badgeClass} max-w-full font-mono transition-colors hover:border-accent/40 hover:text-foreground`}
-                    >
-                      <span className="truncate">{path}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <p className={`mt-3.5 ${evidenceNoteClass}`}>
-            Starter areas are suggestions based on test coverage, not a guarantee of easy changes.
-          </p>
-        </section>
-
-        <section className={`${panelClass} p-5 sm:p-6`}>
-          <div className="flex items-center gap-2">
-            <GraduationCap className="size-4 text-muted" aria-hidden="true" />
-            <h3 className={sectionHeadingClass}>Beginner mode</h3>
-          </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Every explanation in the File Explorer has a Beginner explanation mode. Open a file and
-            choose it to get plain-language, line-referenced explanations.
-          </p>
-          <div className="mt-3.5 flex flex-wrap gap-2">
-            {entryPoints.slice(0, 3).map((entry) => (
-              <button
-                key={entry.path}
-                type="button"
-                onClick={() => onOpenFile(entry.path)}
-                className={`${subtleButtonClass} font-mono`}
-              >
-                <BookOpen className="size-3.5" aria-hidden="true" />
-                <span className="truncate">{entry.path}</span>
-              </button>
-            ))}
-            {entryPoints.length === 0 ? (
-              <p className="text-xs text-muted">
-                No entry-point files were detected. Browse the File Explorer to pick a file.
-              </p>
-            ) : null}
-          </div>
-
-          <h4 className={`${sectionHeadingClass} mt-5`}>Repository glossary</h4>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {[...languageNames, ...categoryNames].slice(0, 14).map((term) => (
-              <span key={term} className={badgeClass}>
-                {term}
-              </span>
-            ))}
-            {languageNames.length + categoryNames.length === 0 ? (
-              <span className="text-xs text-muted">No glossary terms detected.</span>
-            ) : null}
-          </div>
-          <p className={`mt-3.5 ${evidenceNoteClass}`}>
-            Terms come from detected languages, technologies, and folder categories.
-          </p>
-        </section>
-      </div>
+        <h4 className={`${sectionHeadingClass} mt-5`}>Repository glossary</h4>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {[...languageNames, ...categoryNames].slice(0, 14).map((term) => (
+            <span key={term} className={badgeClass}>
+              {term}
+            </span>
+          ))}
+          {languageNames.length + categoryNames.length === 0 ? (
+            <span className="text-xs text-muted">No glossary terms detected.</span>
+          ) : null}
+        </div>
+        <p className={`mt-3.5 ${evidenceNoteClass}`}>
+          Terms come from detected languages, technologies, and folder categories.
+        </p>
+      </section>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <AiTaskCard
@@ -563,35 +371,6 @@ export function OnboardingPanel({
           filePaths={evidenceFiles}
           onOpenAiSettings={onOpenAiSettings}
           disabled={learningPath.length === 0}
-        />
-        <AiTaskCard
-          repositoryId={repositoryId}
-          title="Contribution guide"
-          description="Generate setup, module, workflow, and starter-area guidance grounded in real repository files."
-          actionLabel="Generate guide"
-          prompt={contributionPrompt}
-          filePaths={contributionGuide.setup.slice(0, 4)}
-          onOpenAiSettings={onOpenAiSettings}
-        />
-        <AiTaskCard
-          repositoryId={repositoryId}
-          title="Coding challenges"
-          description="Practice with repository-specific challenges that reference real files and folders."
-          actionLabel="Create challenges"
-          prompt={challengesPrompt}
-          filePaths={evidenceFiles}
-          onOpenAiSettings={onOpenAiSettings}
-          disabled={index.files.length === 0}
-        />
-        <AiTaskCard
-          repositoryId={repositoryId}
-          title="Interview questions"
-          description="Project-based questions and model answers with evidence paths, not generic trivia."
-          actionLabel="Generate Q&A"
-          prompt={interviewPrompt}
-          filePaths={evidenceFiles}
-          onOpenAiSettings={onOpenAiSettings}
-          disabled={index.files.length === 0}
         />
         <AiTaskCard
           repositoryId={repositoryId}

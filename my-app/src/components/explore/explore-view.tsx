@@ -21,7 +21,6 @@ import { ArchitecturePanel } from "./architecture-panel";
 import { ExplorerNav, type ExploreSection } from "./explorer-nav";
 import { FileExplorer } from "./file-explorer";
 import { FolderExplorer } from "./folder-explorer";
-import { IntelligencePanel } from "./intelligence-panel";
 import { OnboardingPanel } from "./onboarding-panel";
 import { OverviewPanel } from "./overview-panel";
 import { TracingPanel } from "./tracing-panel";
@@ -307,23 +306,12 @@ export function ExploreView() {
             />
           ) : null}
 
-          {activeSection === "intelligence" ? (
-            <IntelligencePanel
-              repositoryId={overview.id}
-              index={index}
-              frameworkInfo={overview.frameworkInfo}
-              onOpenFile={openFile}
-              onOpenAiSettings={() => setAiSettingsOpen(true)}
-            />
-          ) : null}
-
           {activeSection === "onboarding" ? (
             <OnboardingPanel
               repositoryId={overview.id}
               index={index}
               overview={overview}
               onOpenFile={openFile}
-              onOpenFolder={openFolder}
               onOpenAiSettings={() => setAiSettingsOpen(true)}
             />
           ) : null}

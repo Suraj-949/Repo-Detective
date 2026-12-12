@@ -89,19 +89,10 @@ Repo Detective brings those tasks into one workspace:
                                       deterministic endpoint discovery
                                       and AI-assisted tracing.
 
-  **Code Intelligence**               Find likely files to change for a
-                                      requested feature, inspect
-                                      potential change impact, and
-                                      investigate reported bugs using
-                                      repository context.
-
   **Learning & Onboarding**           Build a guided learning path,
-                                      contribution guidance,
-                                      repository-specific coding
-                                      challenges, interview questions,
-                                      knowledge checks, a project
-                                      glossary, and code-pattern
-                                      explanations.
+                                      beginner explanations, knowledge
+                                      checks, a project glossary, and
+                                      code-pattern explanations.
   -----------------------------------------------------------------------
 
 ### Interactive Visualize
